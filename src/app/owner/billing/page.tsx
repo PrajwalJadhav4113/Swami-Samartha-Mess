@@ -3,7 +3,7 @@
 import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
-import { ArrowRight, Layers, Receipt, PlusCircle, Search, Filter, Calendar, FileText, Loader2, IndianRupee } from "lucide-react";
+import { ArrowRight, Layers, Receipt, PlusCircle, Search, Filter, Calendar, FileText, Loader2, IndianRupee, UserRound } from "lucide-react";
 import Link from "next/link";
 import { formatBillingPeriod } from "@/lib/date-utils";
 import useSWR from "swr";
@@ -78,6 +78,7 @@ function BillingEngineContent() {
 
   // Search & Filter list states
   const [search, setSearch] = useState("");
+  const [customerFilter, setCustomerFilter] = useState<BillItem["customerId"] | null>(null);
   const [statusFilter, setStatusFilter] = useState("");
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [selectedMonth, setSelectedMonth] = useState<string>("all");
@@ -276,7 +277,18 @@ function BillingEngineContent() {
 
   // Filter bills list locally
   const loading = billsLoading;
+  const billCustomers = React.useMemo(() => {
+    const byId = new Map<string, BillItem["customerId"]>();
+    // Keep the selection visible even when the next month has no matching bills.
+    if (customerFilter) byId.set(customerFilter._id, customerFilter);
+    for (const { customerId } of billsData ?? []) {
+      if (customerId?._id) byId.set(customerId._id, customerId);
+    }
+    return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [billsData, customerFilter]);
+
   const filteredBills = bills.filter((b) => {
+    if (customerFilter && b.customerId?._id !== customerFilter._id) return false;
     const custName = b.customerId?.name || "";
     const billNum = b.billNumber || "";
     const matchesSearch =
@@ -820,8 +832,8 @@ function BillingEngineContent() {
       </div>
 
       {/* Filters Search Bar */}
-      <div className="flex flex-col sm:flex-row gap-4">
-        <div className="relative flex-grow">
+      <div className="grid gap-4 sm:grid-cols-[1fr_11rem] xl:grid-cols-[1fr_17rem_11rem]">
+        <div className="relative min-w-0 sm:col-span-2 xl:col-span-1">
           <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-muted-foreground">
             <Search className="h-4 w-4" />
           </span>
@@ -829,9 +841,27 @@ function BillingEngineContent() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search bills by Customer Name or Bill No..."
+            aria-label="Search bills by customer name or bill number"
+            placeholder="Search by customer name or bill number"
             className="w-full pl-9 pr-4 py-2.5 bg-card border border-border rounded-xl focus:border-primary/20 focus:outline-none transition text-sm font-medium"
           />
+        </div>
+
+        <div className="relative flex items-center min-w-0">
+          <UserRound className="absolute left-3 h-4 w-4 text-muted-foreground pointer-events-none" />
+          <select
+            aria-label="Filter bills by customer"
+            value={customerFilter?._id ?? ""}
+            onChange={(e) => setCustomerFilter(billCustomers.find((c) => c._id === e.target.value) ?? null)}
+            className="w-full min-w-0 truncate pl-9 pr-2 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold focus:outline-none focus:border-primary cursor-pointer"
+          >
+            <option value="">All Customers</option>
+            {billCustomers.map((c) => (
+              <option key={c._id} value={c._id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="relative flex items-center w-full sm:w-44 flex-shrink-0">
@@ -839,6 +869,7 @@ function BillingEngineContent() {
             <Filter className="h-3.5 w-3.5" />
           </span>
           <select
+            aria-label="Filter bills by payment status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="w-full pl-8.5 pr-8 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold focus:outline-none focus:border-primary/20 appearance-none cursor-pointer"
@@ -862,7 +893,7 @@ function BillingEngineContent() {
           <Receipt className="h-10 w-10 text-muted-foreground/60 mx-auto mb-3" />
           <h4 className="font-bold text-sm">No Bills Found</h4>
           <p className="text-xs text-muted-foreground max-w-xs mx-auto mt-1">
-            Try adjusting your search query, status filters, or compute a new monthly bill.
+            Try another billing period, clear your search, or change the customer or payment status.
           </p>
         </div>
       ) : (

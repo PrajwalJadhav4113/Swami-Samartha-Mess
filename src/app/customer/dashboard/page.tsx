@@ -4,6 +4,8 @@ import React, { useState, useEffect } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { Utensils, AlertCircle, CircleDollarSign, CalendarDays, QrCode, CreditCard, Clock, IndianRupee, Loader2 } from "lucide-react";
 import { formatBillingPeriod } from "@/lib/date-utils";
+import type { MonthlyActivity } from "@/lib/customer-activity";
+import MonthlyActivityCharts from "./MonthlyActivityCharts";
 import Link from "next/link";
 
 interface DashboardData {
@@ -15,6 +17,7 @@ interface DashboardData {
   todayHoliday: { reason: string } | null;
   outstandingAmount: number;
   advanceBalance: number;
+  monthlyActivity: MonthlyActivity[];
   recentPayments: any[];
   menuItems: any[];
   latestBill?: {
@@ -206,6 +209,8 @@ export default function CustomerDashboard() {
           </div>
         )}
       </div>
+
+      <MonthlyActivityCharts months={data.monthlyActivity} />
 
       {/* Main layouts: left = menu & payments, right = upi qr */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
