@@ -68,6 +68,14 @@ export async function POST(request: Request) {
 
     const payType = paymentType === "ADVANCE" ? "ADVANCE" : "BILL_PAYMENT";
 
+    if (payType === "BILL_PAYMENT" && billId) {
+      const payable = await Bill.exists({
+        _id: billId, customerId, isCarriedForward: { $ne: true },
+        status: { $nin: ["SUPERSEDED", "CANCELLED"] },
+      });
+      if (!payable) return NextResponse.json({ error: "This invoice is no longer payable." }, { status: 409 });
+    }
+
     // 2. Create the payment record
     const payment = await Payment.create({
       customerId,

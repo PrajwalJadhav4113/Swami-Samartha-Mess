@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
 import { ArrowLeft, Printer, Download, Trash2, Loader2, CreditCard, QrCode, CheckCircle, AlertCircle, Edit2, PlusCircle } from "lucide-react";
 import Link from "next/link";
+import { InvoiceTotals } from "@/components/InvoiceTotals";
 import { formatBillingPeriod } from "@/lib/date-utils";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -69,6 +70,8 @@ interface MenuItem {
 }
 
 interface BillData {
+  isCarriedForward?: boolean;
+  carriedForwardTo?: string;
   _id: string;
   billNumber: string;
   customerId: {
@@ -231,7 +234,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
   }, [id, error, router]);
 
   const handleDelete = async () => {
-    if (!confirm("Are you sure you want to delete this bill? This action is permanent.")) return;
+    if (!confirm("Delete this bill and its linked payments permanently? The dates will be available for billing again.")) return;
     setDeleting(true);
     try {
       const res = await fetch(`/api/owner/billing/${id}`, { method: "DELETE" });
@@ -422,6 +425,17 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
   }
 
   if (!bill) return null;
+  if (bill.isCarriedForward) {
+    return (
+      <div className="mx-auto max-w-lg rounded-xl border border-border bg-card p-6 space-y-3">
+        <h2 className="font-bold">{bill.billNumber} &middot; Balance carried forward</h2>
+        <p>This balance is included in a newer invoice. No separate payment is due here.</p>
+        <Link className="font-semibold text-primary" href={bill.carriedForwardTo ? "/owner/billing/" + bill.carriedForwardTo : "/owner/billing"}>
+          {bill.carriedForwardTo ? "View next invoice" : "View active bills"}
+        </Link>
+      </div>
+    );
+  }
 
   const halfTiffinCount = bill.mealDetails
     .filter((meal) => meal.type.endsWith("_half"))
@@ -449,8 +463,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
     return priority(a.name) - priority(b.name) || a.name.localeCompare(b.name);
   });
 
-  // Calculate remaining outstanding
-  const outstanding = bill.amountPaid > bill.finalTotal ? 0 : bill.finalTotal - bill.amountPaid;
+
 
   // Edit live calculations
   const newMealSum = editMealDetails.reduce((sum, m) => sum + (m.quantity * m.rate), 0);
@@ -752,7 +765,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
                 type="number"
                 min="0"
                 value={editPreviousBalance}
-                onChange={(e) => setEditPreviousBalance(Number(e.target.value))}
+                readOnly
                 className="w-full px-3 py-2 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
               />
             </div>
@@ -1049,26 +1062,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
             </div>
           </div>
 
-          {/* Compact Financial Totals */}
-          <div className="md:col-span-6 flex flex-col gap-4 text-xs md:text-sm font-semibold ml-auto w-full max-w-xs rounded-2xl border border-border bg-card p-4">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span>Previous Bill Balance (Unpaid):</span>
-              <span>₹{bill.previousBalance}</span>
-            </div>
-            <div className="flex items-center justify-between text-emerald-600">
-              <span>Advance Payment Deducted:</span>
-              <span>- ₹{bill.advancePayment}</span>
-            </div>
-            <div className="flex items-center justify-between border-t border-dashed border-border pt-3 text-base font-black text-rose-600">
-              <span>
-                Total Amount
-                <span className="mt-1 block text-[10px] font-semibold text-muted-foreground">
-                  Paid ₹{bill.amountPaid} · Unpaid ₹{outstanding}
-                </span>
-              </span>
-              <span>₹{bill.finalTotal}</span>
-            </div>
-          </div>
+          <InvoiceTotals bill={bill} />
         </div>
         {bill.adjustmentHistory && bill.adjustmentHistory.length > 0 && (
           <div className="border-t border-border pt-6 mt-6 space-y-4 no-print">

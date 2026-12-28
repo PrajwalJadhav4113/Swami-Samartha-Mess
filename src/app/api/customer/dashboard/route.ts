@@ -1,3 +1,4 @@
+import { invoicePeriods } from "@/lib/invoice-period";
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db";
 import DailyMealRecord from "@/models/DailyMealRecord";
@@ -46,19 +47,20 @@ export async function GET() {
     }));
 
     // 3. Current Outstanding Amount & Latest Bill
-    const bills = await Bill.find({ customerId, status: { $nin: ["SUPERSEDED", "CANCELLED"] } }).sort({ createdAt: -1 });
+    const bills = await Bill.find({ customerId, isCarriedForward: { $ne: true }, status: { $nin: ["SUPERSEDED", "CANCELLED"] } }).sort({ createdAt: -1 });
     let outstandingAmount = 0;
     bills.forEach((b) => {
       outstandingAmount += b.finalTotal - b.amountPaid;
     });
 
+    const startOf = await invoicePeriods(bills.slice(0, 1));
     const latestBill = bills[0] ? {
       _id: bills[0]._id,
       billNumber: bills[0].billNumber,
       finalTotal: bills[0].finalTotal,
       amountPaid: bills[0].amountPaid,
       paymentStatus: bills[0].paymentStatus,
-      billingPeriodStart: bills[0].billingPeriodStart,
+      billingPeriodStart: startOf(bills[0]),
       billingPeriodEnd: bills[0].billingPeriodEnd,
       createdAt: bills[0].createdAt,
     } : null;

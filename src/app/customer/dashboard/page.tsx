@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { Utensils, AlertCircle, CircleDollarSign, CalendarDays, QrCode, CreditCard, Clock, IndianRupee, Loader2 } from "lucide-react";
+import { formatBillingPeriod } from "@/lib/date-utils";
 import Link from "next/link";
 
 interface DashboardData {
@@ -96,7 +97,7 @@ export default function CustomerDashboard() {
                 New Bill Available
               </span>
               <span className="text-xs text-white/80 font-semibold">
-                {new Date(data.latestBill.billingPeriodStart).toLocaleDateString("en-IN", { month: "long", year: "numeric" })}
+                {formatBillingPeriod(data.latestBill.billingPeriodStart, data.latestBill.billingPeriodEnd, "mediumDate")}
               </span>
             </div>
             <h3 className="text-xl font-extrabold tracking-tight">

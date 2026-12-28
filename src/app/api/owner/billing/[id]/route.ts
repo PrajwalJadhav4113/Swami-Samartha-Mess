@@ -1,6 +1,7 @@
+import { invoicePeriods } from "@/lib/invoice-period";
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db";
-import Bill from "@/models/Bill";
+import Bill, { type IMealDetail, type IExtraItemDetail } from "@/models/Bill";
 import Payment from "@/models/Payment";
 import Customer from "@/models/Customer";
 import DailyMealRecord from "@/models/DailyMealRecord";
@@ -34,8 +35,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       bill._id.toString()
     );
 
+    const startOf = await invoicePeriods([bill]);
     return NextResponse.json({
       ...bill.toObject(),
+      billingPeriodStart: startOf(bill),
       dailyRecords,
     });
   } catch (error: any) {
@@ -55,6 +58,9 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
 
     // 1. Fetch the bill first to get customer details
     const bill = await Bill.findById(id);
+    if (bill?.isCarriedForward) {
+      return NextResponse.json({ error: "This balance has moved to a newer invoice. Open the current bill instead." }, { status: 409 });
+    }
     if (!bill) {
       return NextResponse.json({ error: "Bill not found" }, { status: 404 });
     }
@@ -69,12 +75,20 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       { $set: { billingStatus: "UNBILLED", billId: null } }
     );
 
-    // 3. Reset isCarriedForward to false for older unpaid bills of this customer
+    // For legacy invoices without links, restore only an unambiguous matching balance.
+    const restore = { $set: { isCarriedForward: false }, $unset: { carriedForwardTo: 1 } };
     if (bill.previousBalance > 0) {
-      await Bill.updateMany(
-        { customerId: bill.customerId, isCarriedForward: true, createdAt: { $lt: bill.createdAt } },
-        { $set: { isCarriedForward: false } }
-      );
+      const restored = await Bill.updateMany({ customerId: bill.customerId, carriedForwardTo: bill._id }, restore);
+      if (!restored.matchedCount) {
+        const legacy = await Bill.find({
+          customerId: bill.customerId, isCarriedForward: true, carriedForwardTo: null,
+          billingPeriodEnd: { $lt: bill.billingPeriodStart }, createdAt: { $lt: bill.createdAt },
+          status: { $nin: ["SUPERSEDED", "CANCELLED"] },
+        });
+        if (legacy.length === 1 && legacy[0].finalTotal - legacy[0].amountPaid === bill.previousBalance) {
+          await Bill.updateOne({ _id: legacy[0]._id }, restore);
+        }
+      }
     }
 
     // Restore advance credit allocations before deleting the bill
@@ -121,6 +135,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     await connectToDatabase();
 
     const bill = await Bill.findById(id);
+    if (bill?.isCarriedForward) {
+      return NextResponse.json({ error: "This balance has moved to a newer invoice. Open the current bill instead." }, { status: 409 });
+    }
     if (!bill) {
       return NextResponse.json({ error: "Bill not found" }, { status: 404 });
     }
@@ -166,6 +183,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
     await connectToDatabase();
     const bill = await Bill.findById(id);
+    if (bill?.isCarriedForward) {
+      return NextResponse.json({ error: "This balance has moved to a newer invoice. Open the current bill instead." }, { status: 409 });
+    }
     if (!bill) {
       return NextResponse.json({ error: "Bill not found" }, { status: 404 });
     }
@@ -193,6 +213,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const adv = parseFloat(advancePayment || 0);
     const prevBal = parseFloat(previousBalance || 0);
     
+    if (prevBal !== bill.previousBalance) {
+      return NextResponse.json({ error: "The balance from earlier invoices cannot be edited manually." }, { status: 409 });
+    }
     const newSubtotal = mealsTotal + extrasTotal + prevBal;
     const newFinalTotal = Math.max(0, newSubtotal - disc - adv);
 
@@ -206,7 +229,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
     // Compare mealDetails
     const oldMealMap = new Map(bill.mealDetails.map((m: any) => [m.type, m]));
-    const newMealMap = new Map(mealDetails.map((m: any) => [m.type, m]));
+    const newMealMap = new Map<string, IMealDetail>(mealDetails.map((m: any) => [m.type, m]));
 
     const allTypes = Array.from(new Set([...oldMealMap.keys(), ...newMealMap.keys()]));
     allTypes.forEach((type) => {
@@ -235,7 +258,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
     // Compare extraItemsDetails
     const oldExtraMap = new Map(bill.extraItemsDetails.map((e: any) => [e.name, e]));
-    const newExtraMap = new Map(extraItemsDetails.map((e: any) => [e.name, e]));
+    const newExtraMap = new Map<string, IExtraItemDetail>(extraItemsDetails.map((e: any) => [e.name, e]));
 
     const allExtraNames = Array.from(new Set([...oldExtraMap.keys(), ...newExtraMap.keys()]));
     allExtraNames.forEach((name) => {
@@ -371,7 +394,6 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
         await Payment.create({
           customerId: custObj._id,
-          billId: null,
           amount: excessCredit,
           paymentType: "ADVANCE",
           paymentDate: new Date(),

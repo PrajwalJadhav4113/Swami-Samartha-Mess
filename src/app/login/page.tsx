@@ -43,10 +43,26 @@ function LoginForm() {
         body: JSON.stringify({ username, password, role }),
       });
 
-      const data = await response.json();
+      const responseText = await response.text();
+      let data: { error?: string; user?: { name: string } };
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        const contentType = response.headers.get("content-type") || "";
+        if (contentType.includes("text/html") || responseText.trimStart().startsWith("<!DOCTYPE")) {
+          throw new Error(
+            `The server returned a webpage instead of a login response (HTTP ${response.status}). Check the development server terminal for an API route error.`
+          );
+        }
+        throw new Error(`The server returned an invalid login response (HTTP ${response.status}).`);
+      }
 
       if (!response.ok) {
         throw new Error(data.error || "Login failed");
+      }
+
+      if (!data.user) {
+        throw new Error("The server response did not include a user. Check the development server terminal.");
       }
 
       success(`Welcome back, ${data.user.name}!`, "Login Successful");

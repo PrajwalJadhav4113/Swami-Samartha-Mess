@@ -106,9 +106,37 @@ export async function POST(request: Request) {
     const customers = await Customer.find({ status: "active" });
     const customersMap = new Map(customers.map((c) => [c._id.toString(), c]));
 
+    // A sheet save resubmits the full day, including extras already on an invoice.
+    const billedExtras = await DailyMealItem.find({
+      date: targetDate,
+      $or: [{ billId: { $ne: null } }, { billingStatus: "BILLED" }],
+    });
+    const billedQty = new Map<string, number>();
+    for (const item of billedExtras) {
+      const key = item.customerId + "/" + item.menuItemId;
+      billedQty.set(key, (billedQty.get(key) ?? 0) + item.quantity);
+    }
+    const remainingExtras = records.map(record => {
+      const extras = Array.isArray(record.extras) ? record.extras : [];
+      return extras.map((extra: { menuItemId: string; quantity: number }) => {
+        const key = record.customerId + "/" + extra.menuItemId;
+        const quantity = Number(extra.quantity);
+        const billed = billedQty.get(key) ?? 0;
+        const included = Math.min(billed, quantity);
+        billedQty.set(key, billed - included);
+        return { ...extra, quantity: quantity - included };
+      });
+    });
+    const submitted = new Set(records.map(record => String(record.customerId)));
+    if (billedExtras.some(item => submitted.has(String(item.customerId)) &&
+      (billedQty.get(item.customerId + "/" + item.menuItemId) ?? 0) > 0)) {
+      return NextResponse.json({ error: "An invoiced extra cannot be removed here. Review the existing bill first." }, { status: 409 });
+    }
+
     // Process each customer record
-    for (const record of records) {
-      const { customerId, morningMeal, nightMeal, notes, extras } = record;
+    for (const [index, record] of records.entries()) {
+      const { customerId, morningMeal, nightMeal, notes } = record;
+      const extras = remainingExtras[index];
       const customer = customersMap.get(customerId.toString());
       const isSpecial = customer && customer.pricingType === "special";
 
@@ -139,11 +167,11 @@ export async function POST(request: Request) {
           nightPrice,
           notes,
         },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: "after" }
       );
 
-      // 3. Clear existing extra items for this customer on this day
-      await DailyMealItem.deleteMany({ customerId, date: targetDate });
+      // 3. Replace only the unbilled quantities and retain invoice links
+      await DailyMealItem.deleteMany({ customerId, date: targetDate, billId: null, billingStatus: { $ne: "BILLED" } });
 
       // 4. Save new extra items
       if (extras && Array.isArray(extras) && extras.length > 0) {

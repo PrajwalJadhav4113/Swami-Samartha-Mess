@@ -3,7 +3,7 @@
 import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
-import { Receipt, PlusCircle, Search, Filter, Calendar, FileText, Loader2, IndianRupee } from "lucide-react";
+import { ArrowRight, Layers, Receipt, PlusCircle, Search, Filter, Calendar, FileText, Loader2, IndianRupee } from "lucide-react";
 import Link from "next/link";
 import { formatBillingPeriod } from "@/lib/date-utils";
 import useSWR from "swr";
@@ -44,6 +44,19 @@ interface BillItem {
 const BILLS_KEY = "/api/owner/billing";
 const CUSTOMERS_KEY = "/api/owner/customers?limit=100";
 
+function previousMonth() {
+  const today = new Date();
+  return new Date(Date.UTC(today.getFullYear(), today.getMonth() - 1, 1)).toISOString().slice(0, 7);
+}
+
+function monthDates(month: string) {
+  const [year, number] = month.split("-").map(Number);
+  return {
+    startDate: month + "-01",
+    endDate: new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10),
+  };
+}
+
 function BillingEngineContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -51,8 +64,9 @@ function BillingEngineContent() {
 
   // Form states
   const [customerId, setCustomerId] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [billingMonth, setBillingMonth] = useState(previousMonth);
+  const [customDates, setCustomDates] = useState<ReturnType<typeof monthDates> | null>(null);
+  const { startDate, endDate } = customDates ?? monthDates(billingMonth);
   const [discount, setDiscount] = useState("0");
   const [advancePayment, setAdvancePayment] = useState("0");
   const [notes, setNotes] = useState("");
@@ -94,6 +108,7 @@ function BillingEngineContent() {
     if (billsError) error(billsError.message || "Failed to load generated bills");
   }, [billsError, error]);
 
+  const billingYears = Array.from({ length: 12 }, (_, i) => new Date().getFullYear() + 1 - i);
   const monthsList = [
     { value: "01", label: "January" },
     { value: "02", label: "February" },
@@ -151,22 +166,19 @@ function BillingEngineContent() {
       setCustomerId(custParam);
       setShowAddForm(true);
 
-      // Auto fill start and end of previous month as sensible defaults
-      const d = new Date();
-      // Set to first day of last month
-      const firstDayPrevMonth = new Date(d.getFullYear(), d.getMonth() - 1, 1);
-      // Set to last day of last month
-      const lastDayPrevMonth = new Date(d.getFullYear(), d.getMonth(), 0);
-
-      setStartDate(firstDayPrevMonth.toISOString().split("T")[0]);
-      setEndDate(lastDayPrevMonth.toISOString().split("T")[0]);
+      setBillingMonth(previousMonth());
+      setCustomDates(null);
     }
   }, [searchParams]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const loadPreview = async (previousBillMode?: "combine" | "separate") => {
     if (!customerId || !startDate || !endDate) {
       error("Customer and Period dates are required");
+      return;
+    }
+
+    if (endDate < startDate) {
+      error("End date must be on or after the start date.");
       return;
     }
 
@@ -183,6 +195,7 @@ function BillingEngineContent() {
           advancePayment: parseFloat(advancePayment) || 0,
           notes,
           preview: true,
+          previousBillMode,
         }),
       });
 
@@ -212,27 +225,26 @@ function BillingEngineContent() {
           advancePayment: parseFloat(advancePayment) || 0,
           notes,
           preview: false,
+          previousBillMode: previewData.previousBillMode,
+          expectedPeriod: previewData.period,
         }),
       });
 
       const data = await res.json();
 
-      // Handle the "already billed, nothing new" case gracefully
-      if (res.ok && data.alreadyBilled) {
-        setPreviewData((prev: any) => ({
-          ...prev,
-          alreadyBilledResult: true,
-          existingBills: data.existingBills,
-          alreadyBilledDatesRange: data.alreadyBilledDatesRange,
-        }));
-        // Invalidate bills cache so list stays fresh
+      if (data.alreadyBilledResult || res.status === 422) {
+        setPreviewData(data);
         mutateBills();
         return;
       }
+      if (res.status === 409) setShowPreview(false);
 
       if (!res.ok) throw new Error(data.error || "Failed to generate bill");
 
-      success(`Invoice ${data.billNumber} created successfully!`, "Bill Generated");
+      success(
+        previewData.updateBillNumber ? "Updated invoice " + data.billNumber : "Created invoice " + data.billNumber,
+        previewData.updateBillNumber ? "Bill Updated" : "Bill Generated"
+      );
 
       // Invalidate ALL related caches — new bill may affect customer advance balance too
       await Promise.all([
@@ -242,8 +254,7 @@ function BillingEngineContent() {
 
       // Reset form
       setCustomerId("");
-      setStartDate("");
-      setEndDate("");
+      setCustomDates(null);
       setDiscount("0");
       setAdvancePayment("0");
       setNotes("");
@@ -290,11 +301,8 @@ function BillingEngineContent() {
         <button
           onClick={() => {
             setShowAddForm(true);
-            const d = new Date();
-            const first = new Date(d.getFullYear(), d.getMonth() - 1, 1);
-            const last = new Date(d.getFullYear(), d.getMonth(), 0);
-            setStartDate(first.toISOString().split("T")[0]);
-            setEndDate(last.toISOString().split("T")[0]);
+            setBillingMonth(selectedMonth === "all" ? previousMonth() : selectedYear + "-" + selectedMonth);
+            setCustomDates(null);
           }}
           className="inline-flex items-center gap-2 bg-primary hover:bg-primary/95 text-white font-semibold px-4 py-2.5 rounded-xl hover-lift shadow-md transition self-start cursor-pointer"
         >
@@ -306,10 +314,10 @@ function BillingEngineContent() {
       {/* Bill generation Modal */}
       {showAddForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg bg-card border border-border rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+          <div className="w-full max-w-lg max-h-[calc(100dvh-2rem)] bg-card border border-border rounded-2xl shadow-2xl overflow-y-auto animate-in zoom-in-95 duration-200">
             <div className="px-6 py-4 border-b border-border flex items-center justify-between">
               <h3 className="font-bold text-base">
-                {showPreview ? "Billing Summary Preview" : "Generate Monthly Bill"}
+                {showPreview ? "Billing Summary Preview" : "Generate Invoice"}
               </h3>
               <button
                 onClick={() => {
@@ -324,7 +332,51 @@ function BillingEngineContent() {
               </button>
             </div>
 
-            {showPreview && previewData ? (
+            {showPreview && previewData?.requiresChoice ? (
+              <div className="space-y-4 p-6">
+                <h4 className="text-lg font-bold">Include the previous balance?</h4>
+                <div className="rounded-xl border border-border p-4 text-sm space-y-3">
+                  <div className="flex justify-between font-semibold">
+                    <span>Current meals and extras</span><span>&#8377;{previewData.currentCharges}</span>
+                  </div>
+                  {previewData.previousBills.map((prior: { billNumber: string; start: string; end: string; outstanding: number }) => (
+                    <div key={prior.billNumber} className="flex items-center justify-between gap-3 text-muted-foreground">
+                      <span>{prior.billNumber}<small className="block">{formatBillingPeriod(prior.start, prior.end)}</small></span>
+                      <span>&#8377;{prior.outstanding}</span>
+                    </div>
+                  ))}
+                  <div className="flex justify-between border-t border-border pt-3 font-semibold">
+                    <span>Previous unpaid balance</span><span>&#8377;{previewData.outstandingTotal}</span>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <button type="button" disabled={previewLoading} onClick={() => loadPreview("combine")}
+                    className="flex w-full items-center gap-3 rounded-xl bg-orange-400 px-4 py-3.5 text-left text-slate-950 shadow-sm transition hover:bg-orange-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-400 cursor-pointer disabled:opacity-60">
+                    <Layers className="h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span className="flex-1">
+                      <span className="block text-base font-extrabold">Add previous bill</span>
+                      <span className="block text-xs font-semibold">{formatBillingPeriod(previewData.combinedStart, previewData.invoiceEnd, "mediumDate")}</span>
+                    </span>
+                    <ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  </button>
+                  <p className="px-1 text-xs text-muted-foreground">Combine the balances into one invoice. Earlier bills will close for payment.</p>
+                </div>
+                <div className="space-y-2">
+                  <button type="button" disabled={previewLoading} onClick={() => loadPreview("separate")}
+                    className="flex w-full items-center gap-3 rounded-xl bg-blue-700 px-4 py-3.5 text-left text-white shadow-sm transition hover:bg-blue-600 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-500 cursor-pointer disabled:opacity-60">
+                    <Receipt className="h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span className="flex-1">
+                      <span className="block text-base font-extrabold">Create separate bill</span>
+                      <span className="block text-xs font-semibold">{formatBillingPeriod(previewData.invoiceStart, previewData.invoiceEnd, "mediumDate")}</span>
+                    </span>
+                    <ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  </button>
+                  <p className="px-1 text-xs text-muted-foreground">Bill only this period. Earlier invoices stay payable separately.</p>
+                </div>
+                <button type="button" disabled={previewLoading} onClick={() => setShowPreview(false)}
+                  className="text-sm font-semibold text-muted-foreground hover:text-foreground cursor-pointer">Back to edit</button>
+              </div>
+            ) : showPreview && previewData ? (
               <div className="p-6 space-y-4">
                 {/* Summary Row */}
                 <div className="grid grid-cols-3 gap-3 bg-muted/50 p-4 rounded-xl text-center border border-border/50">
@@ -344,21 +396,21 @@ function BillingEngineContent() {
 
                 {/* Date Ranges Detail Row */}
                 <div className="space-y-1.5 p-3.5 bg-card border border-border rounded-xl text-xs">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground font-semibold">Selected Period:</span>
+                  <div className="flex flex-wrap justify-between gap-1">
+                    <span className="text-muted-foreground font-semibold">{previewData.invoiceStart ? "Invoice period" : "Selected period"}</span>
                     <span className="font-bold">
-                      {formatBillingPeriod(startDate, endDate)}
+                      {formatBillingPeriod(previewData.invoiceStart ?? startDate, previewData.invoiceEnd ?? endDate, "mediumDate")}
                     </span>
                   </div>
                   {previewData.alreadyBilledDatesRange && previewData.alreadyBilledDatesRange !== "None" && (
                     <div className="flex justify-between text-rose-600">
-                      <span className="font-semibold">Already Billed:</span>
+                      <span className="font-semibold">Billed dates</span>
                       <span className="font-bold">{previewData.alreadyBilledDatesRange}</span>
                     </div>
                   )}
                   {previewData.unbilledDatesRange && previewData.unbilledDatesRange !== "None" && (
                     <div className="flex justify-between text-emerald-600">
-                      <span className="font-semibold">Unbilled Period:</span>
+                      <span className="font-semibold">New charges on</span>
                       <span className="font-bold">{previewData.unbilledDatesRange}</span>
                     </div>
                   )}
@@ -372,13 +424,13 @@ function BillingEngineContent() {
                       }`}>
                       <span className="font-bold block text-sm">
                         {previewData.alreadyBilledResult
-                          ? "⚠️ No new meals added since last bill"
+                          ? "Duplicate bill blocked"
                           : "No unbilled consumption found!"}
                       </span>
                       <span>
                         {previewData.alreadyBilledResult
-                          ? "No new meals or extras have been added since the last bill was generated for this period. The existing bill(s) are shown below."
-                          : "All food consumption for this period has already been included in existing bills."}
+                          ? "No new meals or extras remain. To replace a bill, open it and choose Delete Bill first. Deleting a bill also deletes its linked payments."
+                          : "No billable meals or extras were recorded for these dates."}
                       </span>
                     </div>
 
@@ -391,7 +443,7 @@ function BillingEngineContent() {
                               <div>
                                 <span className="font-bold text-foreground block">{b.billNumber}</span>
                                 <span className="text-[10px] text-muted-foreground">
-                                  {new Date(b.billingPeriodStart).toLocaleDateString()} - {new Date(b.billingPeriodEnd).toLocaleDateString()}
+                                  {formatBillingPeriod(b.billingPeriodStart, b.billingPeriodEnd)} &middot; {b.paymentStatus.replace("_", " ")}
                                 </span>
                               </div>
                               <div className="flex items-center gap-3">
@@ -412,6 +464,28 @@ function BillingEngineContent() {
 
                 ) : (
                   <div className="space-y-4">
+                    {previewData.updateBillNumber ? (
+                      <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
+                        <p className="font-bold">Update unpaid invoice {previewData.updateBillNumber}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {formatBillingPeriod(previewData.invoiceStart, previewData.invoiceEnd, "mediumDate")}
+                          {" "}&middot; The same invoice number will be kept.
+                        </p>
+                      </div>
+                    ) : previewData.supplement && (
+                      <p className="rounded-xl bg-muted p-3 text-sm">
+                        A separate invoice will cover only the new meals and extras. Previous invoices and payments will stay unchanged.
+                      </p>
+                    )}
+                    {previewData.outstandingTotal > 0 && (
+                      <div className="rounded-xl bg-muted p-3 text-sm">
+                        <p>{previewData.previousBillMode === "combine"
+                          ? "The previous balance is included. Earlier invoices will close for payment."
+                          : "The previous balance stays on the earlier invoices."}</p>
+                        <button type="button" disabled={previewLoading || generating} onClick={() => loadPreview()}
+                          className="mt-2 text-primary font-semibold cursor-pointer">Change choice</button>
+                      </div>
+                    )}
                     {/* Itemized Table */}
                     <div className="space-y-2">
                       <span className="text-xs font-bold text-muted-foreground uppercase block">Unbilled Breakdown</span>
@@ -449,9 +523,15 @@ function BillingEngineContent() {
 
                     {/* Summary Math */}
                     <div className="border-t border-border pt-3 space-y-2 text-xs font-bold">
+                      {previewData.updateBillNumber && (
+                        <div className="flex justify-between">
+                          <span>Previous invoice total</span>
+                          <span>&#8377;{previewData.previousTotal}</span>
+                        </div>
+                      )}
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground font-semibold">Consumption Total:</span>
-                        <span>₹{previewData.unbilledConsumption}</span>
+                        <span className="text-muted-foreground font-semibold">{previewData.updateBillNumber ? "New meals and extras" : "Current meals and extras"}</span>
+                        <span>{previewData.updateBillNumber && "+ "}&#8377;{previewData.unbilledConsumption}</span>
                       </div>
                       {previewData.previousBalance > 0 && (
                         <div className="flex justify-between">
@@ -478,7 +558,7 @@ function BillingEngineContent() {
                         </div>
                       )}
                       <div className="flex justify-between text-sm font-extrabold border-t border-border pt-2 text-foreground">
-                        <span>Amount Payable:</span>
+                        <span>{previewData.updateBillNumber ? "Revised invoice total" : "Amount payable"}</span>
                         <span className="text-primary text-base">₹{previewData.finalTotal}</span>
                       </div>
                     </div>
@@ -512,12 +592,12 @@ function BillingEngineContent() {
                       <button
                         type="button"
                         onClick={handleConfirmGenerate}
-                        disabled={generating}
+                        disabled={generating || previewLoading}
                         className="px-4 py-2 bg-primary hover:bg-primary/95 text-white font-semibold text-sm rounded-xl hover-lift shadow transition flex items-center gap-1.5 cursor-pointer"
                       >
                         {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                         <span>
-                          {previewData.alreadyBilled > 0 ? "Generate Unbilled Amount" : "Confirm & Generate Bill"}
+                          {previewData.updateBillNumber ? "Update Unpaid Bill" : previewData.supplement ? "Generate Separate Bill" : "Confirm & Generate Bill"}
                         </span>
                       </button>
                     )}
@@ -525,7 +605,7 @@ function BillingEngineContent() {
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              <form onSubmit={(event) => { event.preventDefault(); void loadPreview(); }} className="p-6 space-y-4">
                 <div>
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
                     Select Customer
@@ -545,32 +625,77 @@ function BillingEngineContent() {
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                      Start Date
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full px-3 py-2 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
-                    />
+                <fieldset className="space-y-3 min-w-0">
+                  <legend className="text-xs font-bold text-muted-foreground uppercase">Billing period</legend>
+                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+                    {["Full month", "Custom dates"].map((label, index) => {
+                      const active = Boolean(customDates) === (index === 1);
+                      return (
+                        <button
+                          key={label}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setCustomDates(index === 0 ? null : { startDate, endDate })}
+                          className={`rounded-lg px-2 py-2 text-sm font-semibold cursor-pointer transition ${active
+                            ? "bg-card text-primary shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"}`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
                   </div>
-                  <div>
-                    <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                      End Date
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full px-3 py-2 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
-                    />
-                  </div>
-                </div>
+                  {customDates ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <label className="text-xs font-semibold text-muted-foreground">
+                        Start date
+                        <input
+                          type="date"
+                          required
+                          value={startDate}
+                          onChange={(e) => setCustomDates({ startDate: e.target.value, endDate })}
+                          className="mt-1 w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
+                        />
+                      </label>
+                      <label className="text-xs font-semibold text-muted-foreground">
+                        End date
+                        <input
+                          type="date"
+                          required
+                          min={startDate}
+                          value={endDate}
+                          onChange={(e) => setCustomDates({ startDate, endDate: e.target.value })}
+                          className="mt-1 w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground"
+                        />
+                      </label>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-[3fr_2fr] gap-3">
+                        <select
+                          aria-label="Billing month"
+                          value={billingMonth.slice(5)}
+                          onChange={(e) => setBillingMonth(billingMonth.slice(0, 5) + e.target.value)}
+                          className="rounded-lg border border-border bg-muted px-3 py-2 text-sm font-semibold cursor-pointer"
+                        >
+                          {monthsList.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                        </select>
+                        <select
+                          aria-label="Billing year"
+                          value={billingMonth.slice(0, 4)}
+                          onChange={(e) => setBillingMonth(e.target.value + billingMonth.slice(4))}
+                          className="rounded-lg border border-border bg-muted px-3 py-2 text-sm font-semibold cursor-pointer"
+                        >
+                          {billingYears.map(year => <option key={year} value={year}>{year}</option>)}
+                        </select>
+                      </div>
+                      <p aria-live="polite" className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <Calendar className="h-4 w-4" />
+                        {formatBillingPeriod(startDate, endDate, "mediumDate")}
+                      </p>
+                    </div>
+                  )}
+                </fieldset>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
@@ -659,7 +784,7 @@ function BillingEngineContent() {
               onChange={(e) => setSelectedYear(Number(e.target.value))}
               className="bg-muted border border-border rounded-lg px-2.5 py-1 text-xs font-bold cursor-pointer focus:outline-none"
             >
-              {[2025, 2026, 2027].map((yr) => (
+              {billingYears.map((yr) => (
                 <option key={yr} value={yr}>{yr}</option>
               ))}
             </select>

@@ -1,3 +1,4 @@
+import { invoicePeriods } from "@/lib/invoice-period";
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db";
 import Bill from "@/models/Bill";
@@ -22,11 +23,14 @@ export async function GET() {
     await connectToDatabase();
     const customerId = session.id;
 
-    const bills = await Bill.find({ customerId })
+    const bills = await Bill.find({ customerId, isCarriedForward: { $ne: true }, status: { $nin: ["SUPERSEDED", "CANCELLED"] } })
       .populate("customerId", "name mobile address")
       .sort({ createdAt: -1 });
 
-    return NextResponse.json(bills);
+    const startOf = await invoicePeriods(bills);
+    return NextResponse.json(bills.map(b => ({
+      ...b.toObject(), billingPeriodStart: startOf(b),
+    })));
   } catch (error: any) {
     console.error("Customer Bills API Error:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

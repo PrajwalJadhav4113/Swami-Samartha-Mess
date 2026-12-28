@@ -56,6 +56,7 @@ export interface IBill extends Document {
   supersededAt?: Date | null;
   amountPaid: number;
   isCarriedForward: boolean;
+  carriedForwardTo?: mongoose.Types.ObjectId;
   notes?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -128,6 +129,7 @@ const BillSchema = new Schema<IBill>(
     supersededAt: { type: Date, default: null },
     amountPaid: { type: Number, required: true, default: 0 },
     isCarriedForward: { type: Boolean, required: true, default: false },
+    carriedForwardTo: { type: Schema.Types.ObjectId, ref: "Bill" },
     notes: { type: String },
   },
   { timestamps: true }

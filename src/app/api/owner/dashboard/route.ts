@@ -1,3 +1,5 @@
+import { invoicePeriods } from "@/lib/invoice-period";
+import { formatBillingPeriod } from "@/lib/date-utils";
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db";
 import Customer from "@/models/Customer";
@@ -87,14 +89,14 @@ export async function GET() {
 
     allBills.forEach((b) => {
       // Outstanding
-      outstandingAmount += b.finalTotal - b.amountPaid;
+      if (!b.isCarriedForward) outstandingAmount += b.finalTotal - b.amountPaid;
 
       const billDate = new Date(b.createdAt);
       if (billDate >= startOfMonth) {
-        monthlyRevenue += b.finalTotal;
+        monthlyRevenue += b.finalTotal - b.previousBalance;
       }
       if (billDate >= sevenDaysAgo) {
-        weeklyRevenue += b.finalTotal;
+        weeklyRevenue += b.finalTotal - b.previousBalance;
       }
     });
 
@@ -105,6 +107,7 @@ export async function GET() {
       pending: 0,
     };
     allBills.forEach((b) => {
+      if (b.isCarriedForward) return;
       if (b.paymentStatus === "paid") paymentStatusCounts.paid += 1;
       else if (b.paymentStatus === "partially_paid") paymentStatusCounts.partially_paid += 1;
       else paymentStatusCounts.pending += 1;
@@ -125,7 +128,7 @@ export async function GET() {
       const monthBills = allBills.filter(
         (b) => new Date(b.createdAt) >= mStart && new Date(b.createdAt) <= mEnd
       );
-      const total = monthBills.reduce((sum, b) => sum + b.finalTotal, 0);
+      const total = monthBills.reduce((sum, b) => sum + b.finalTotal - b.previousBalance, 0);
 
       revenueTrend.push({
         month: `${monthName} ${year}`,
@@ -195,25 +198,24 @@ export async function GET() {
     // Pending Bills & Receivables metrics (FEAT-006)
     const pendingBillsList = await Bill.find({
       status: { $nin: ["SUPERSEDED", "CANCELLED"] },
+      isCarriedForward: { $ne: true },
       paymentStatus: { $in: ["pending", "partially_paid"] },
     })
       .populate("customerId", "name mobile")
       .sort({ createdAt: -1 });
 
     let totalOutstandingAmount = 0;
+    const startOf = await invoicePeriods(pendingBillsList);
     const pendingBills = pendingBillsList.map((b) => {
       const due = Math.max(0, b.finalTotal - b.amountPaid);
       totalOutstandingAmount += due;
       
-      const pStart = new Date(b.billingPeriodStart).toLocaleDateString("en-IN", { month: "short", day: "numeric" });
-      const pEnd = new Date(b.billingPeriodEnd).toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" });
-
       return {
         _id: b._id,
         billNumber: b.billNumber,
         customerName: (b.customerId as any)?.name || "Unknown",
         customerMobile: (b.customerId as any)?.mobile || "",
-        billingPeriod: `${pStart} - ${pEnd}`,
+        billingPeriod: formatBillingPeriod(startOf(b), b.billingPeriodEnd, "mediumDate"),
         finalTotal: b.finalTotal,
         amountPaid: b.amountPaid,
         amountDue: due,

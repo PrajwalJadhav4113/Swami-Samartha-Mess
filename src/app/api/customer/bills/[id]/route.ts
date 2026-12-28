@@ -1,3 +1,4 @@
+import { invoicePeriods } from "@/lib/invoice-period";
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db";
 import Bill from "@/models/Bill";
@@ -40,8 +41,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       bill._id.toString()
     );
 
+    const startOf = await invoicePeriods([bill]);
     return NextResponse.json({
       ...bill.toObject(),
+      billingPeriodStart: startOf(bill),
       dailyRecords,
     });
   } catch (error: any) {
