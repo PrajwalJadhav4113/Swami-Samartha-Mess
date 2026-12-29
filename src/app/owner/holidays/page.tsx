@@ -90,7 +90,7 @@ export default function HolidaysManager() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to save holiday");
 
-      success("Holiday registered successfully!");
+      success("Holiday saved");
       
       // Reset form
       setCustomerId("");
@@ -125,9 +125,9 @@ export default function HolidaysManager() {
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Title Header */}
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">Holiday Management</h2>
+        <h2 className="text-2xl font-bold tracking-tight">Holidays</h2>
         <p className="text-sm text-muted-foreground">
-          Register mess closures or individual customer leaves. Sub-period dates are automatically bypassed from billing calculations.
+          Choose one customer or the whole mess. Regular tiffins are not charged on holidays.
         </p>
       </div>
 
@@ -136,20 +136,20 @@ export default function HolidaysManager() {
         <div className="lg:col-span-5 bg-card border border-border p-6 rounded-2xl shadow-sm self-start">
           <h3 className="font-bold text-base mb-4 flex items-center gap-2">
             <PlusCircle className="h-5 w-5 text-primary" />
-            <span>Mark Tiffin Holiday</span>
+            <span>Add Holiday</span>
           </h3>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                Target Customer
+                Choose Customer
               </label>
               <select
                 value={customerId}
                 onChange={(e) => setCustomerId(e.target.value)}
                 className="w-full px-3 py-2.5 bg-muted border border-transparent rounded-lg focus:outline-none focus:bg-card text-sm font-semibold cursor-pointer"
               >
-                <option value="">All Customers (Shop Closed)</option>
+                <option value="">All Customers (Mess Closed)</option>
                 {customers.map((c) => (
                   <option key={c._id} value={c._id}>
                     {c.name}
@@ -173,7 +173,7 @@ export default function HolidaysManager() {
               </div>
               <div>
                 <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                  End Date (Inclusive)
+                  Last Date
                 </label>
                 <input
                   type="date"
@@ -187,7 +187,7 @@ export default function HolidaysManager() {
 
             <div>
               <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                Reason / Holiday Label
+                Reason
               </label>
               <input
                 type="text"
@@ -214,18 +214,18 @@ export default function HolidaysManager() {
         <div className="lg:col-span-7 bg-card border border-border p-6 rounded-2xl shadow-sm">
           <h3 className="font-bold text-base mb-4 flex items-center gap-2">
             <CalendarDays className="h-5 w-5 text-amber-500" />
-            <span>Marked Holidays List</span>
+            <span>Holiday List</span>
           </h3>
 
           {loading ? (
             <div className="flex flex-col items-center justify-center py-20 gap-3">
               <Loader2 className="h-8 w-8 text-primary animate-spin" />
-              <p className="text-sm text-muted-foreground">Loading holiday logs...</p>
+              <p className="text-sm text-muted-foreground">Loading holidays...</p>
             </div>
           ) : holidays.length === 0 ? (
             <div className="text-center py-12">
               <AlertCircle className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-              <p className="text-xs text-muted-foreground">No active holidays logged in the system.</p>
+              <p className="text-xs text-muted-foreground">No holidays added yet.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -249,7 +249,7 @@ export default function HolidaysManager() {
                           </span>
                         ) : (
                           <span className="text-amber-600 font-extrabold uppercase text-[10px]">
-                            Shop Closed (Global)
+                            Mess Closed for Everyone
                           </span>
                         )}
                       </td>

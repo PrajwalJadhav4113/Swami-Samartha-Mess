@@ -52,6 +52,7 @@ async function runTests() {
   });
   await customer.save();
   const customerId = customer._id;
+  const getAdvanceBalance = () => customer.advanceBalance;
   console.log("Created test customer. ID:", customerId);
 
   const cleanAll = async () => {
@@ -270,7 +271,7 @@ async function runTests() {
   console.log("Advance Payment remainingAmount:", payment1?.remainingAmount, "Allocations count:", payment1?.allocations.length);
   console.log("Customer advance balance:", customer.advanceBalance);
 
-  if (bill1.advancePayment === 1000 && bill1.finalTotal === 2000 && payment1?.remainingAmount === 0 && customer.advanceBalance === 0) {
+  if (bill1.advancePayment === 1000 && bill1.finalTotal === 2000 && payment1?.remainingAmount === 0 && getAdvanceBalance() === 0) {
     console.log("✓ Test 1 Passed!");
   } else {
     console.error("Test 1 Failed!");
@@ -292,7 +293,7 @@ async function runTests() {
   console.log("Advance Payment remainingAmount:", payment2?.remainingAmount, "Allocations count:", payment2?.allocations.length);
   console.log("Customer advance balance:", customer.advanceBalance);
 
-  if (bill2.advancePayment === 2500 && bill2.finalTotal === 0 && payment2?.remainingAmount === 500 && customer.advanceBalance === 500) {
+  if (bill2.advancePayment === 2500 && bill2.finalTotal === 0 && payment2?.remainingAmount === 500 && getAdvanceBalance() === 500) {
     console.log("✓ Test 2 Passed!");
   } else {
     console.error("Test 2 Failed!");
@@ -318,7 +319,7 @@ async function runTests() {
   console.log("Newer payment remainingAmount:", pNewer?.remainingAmount, "Allocations count:", pNewer?.allocations.length);
   console.log("Customer advance balance:", customer.advanceBalance);
 
-  if (pOlder?.remainingAmount === 0 && pNewer?.remainingAmount === 500 && customer.advanceBalance === 500) {
+  if (pOlder?.remainingAmount === 0 && pNewer?.remainingAmount === 500 && getAdvanceBalance() === 500) {
     console.log("✓ Test 3 Passed! FIFO order and partial allocation verified.");
   } else {
     console.error("Test 3 Failed!");
@@ -344,7 +345,7 @@ async function runTests() {
   const bill5Refetched = await Bill.findById(bill5._id);
   console.log("Bill 5 after advance payment. Total: ₹" + bill5Refetched?.finalTotal + ", advancePayment: ₹" + bill5Refetched?.advancePayment);
 
-  if (bill5Refetched?.advancePayment === 0 && bill5Refetched.finalTotal === 1000 && customer.advanceBalance === 1000) {
+  if (bill5Refetched?.advancePayment === 0 && bill5Refetched.finalTotal === 1000 && getAdvanceBalance() === 1000) {
     console.log("✓ Test 5 Passed! Credit is held on account and doesn't silently mutate historical bills.");
   } else {
     console.error("Test 5 Failed!");
@@ -381,7 +382,7 @@ async function runTests() {
   console.log("After Delete - Payment remainingAmount:", p7Deleted?.remainingAmount, "Allocations count:", p7Deleted?.allocations.length);
   console.log("After Delete - Customer advanceBalance:", customer.advanceBalance);
 
-  if (p7Deleted?.remainingAmount === 1000 && p7Deleted.allocations.length === 0 && customer.advanceBalance === 1000) {
+  if (p7Deleted?.remainingAmount === 1000 && p7Deleted.allocations.length === 0 && getAdvanceBalance() === 1000) {
     console.log("✓ Test 7 Passed! Allocations deleted and credit restored to Available Balance.");
   } else {
     console.error("Test 7 Failed!");

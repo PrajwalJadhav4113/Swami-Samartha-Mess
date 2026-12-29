@@ -85,7 +85,7 @@ export default function CustomerProfileSettings() {
     }
 
     if (newPassword !== confirmPassword) {
-      error("New password and confirm password do not match");
+      error("Enter the same new password twice");
       return;
     }
 
@@ -120,7 +120,7 @@ export default function CustomerProfileSettings() {
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-3">
         <Loader2 className="h-10 w-10 text-primary animate-spin" />
-        <p className="text-sm text-muted-foreground">Retrieving profile settings...</p>
+        <p className="text-sm text-muted-foreground">Loading your details...</p>
       </div>
     );
   }
@@ -131,7 +131,7 @@ export default function CustomerProfileSettings() {
       <div>
         <h2 className="text-2xl font-bold tracking-tight">Account Settings</h2>
         <p className="text-sm text-muted-foreground">
-          View your registered contact details and update your portal password.
+          Check your contact details or change your password.
         </p>
       </div>
 
@@ -140,7 +140,7 @@ export default function CustomerProfileSettings() {
         <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-4">
           <h3 className="font-bold text-base flex items-center gap-2">
             <User className="h-5 w-5 text-primary" />
-            <span>Profile Details</span>
+            <span>Customer Details</span>
           </h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -161,13 +161,13 @@ export default function CustomerProfileSettings() {
             )}
             {(profile as any).address && (
               <div className="p-3 bg-muted/50 rounded-xl border border-border">
-                <span className="text-[10px] text-muted-foreground block font-bold uppercase">Billed Address</span>
+                <span className="text-[10px] text-muted-foreground block font-bold uppercase">Address</span>
                 <span className="text-sm font-bold block mt-0.5">{(profile as any).address}</span>
               </div>
             )}
             {profile.dietPreference && (
               <div className="p-3 bg-muted/50 rounded-xl border border-border">
-                <span className="text-[10px] text-muted-foreground block font-bold uppercase">Dietary Preference</span>
+                <span className="text-[10px] text-muted-foreground block font-bold uppercase">Food Choice</span>
                 <span className="text-xs font-bold block mt-1">
                   {profile.dietPreference === "veg" ? (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/30">
@@ -175,7 +175,7 @@ export default function CustomerProfileSettings() {
                     </span>
                   ) : (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-900/30">
-                      Eat Both (Veg/Non-Veg)
+                      Veg & Non-Veg
                     </span>
                   )}
                 </span>

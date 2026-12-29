@@ -6,8 +6,11 @@ import { useToast } from "@/components/ui/Toast";
 import { useTheme } from "@/components/ui/ThemeProvider";
 import { Lock, User, UtensilsCrossed, Moon, Sun, ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
+import { useBusinessSettings } from "@/lib/useBusinessSettings";
+import { MessLogo } from "@/components/MessLogo";
 
 function LoginForm() {
+  const { data: mess } = useBusinessSettings(true);
   const router = useRouter();
   const searchParams = useSearchParams();
   const { success, error } = useToast();
@@ -62,7 +65,7 @@ function LoginForm() {
       }
 
       if (!data.user) {
-        throw new Error("The server response did not include a user. Check the development server terminal.");
+        throw new Error("Could not log in. Please try again.");
       }
 
       success(`Welcome back, ${data.user.name}!`, "Login Successful");
@@ -86,13 +89,11 @@ function LoginForm() {
       <div className="p-8">
         {/* Brand */}
         <div className="flex flex-col items-center text-center gap-2 mb-8">
-          <div className="h-12 w-12 rounded-2xl bg-primary flex items-center justify-center text-white font-bold glow-primary text-xl">
-            SS
-          </div>
+          <MessLogo mess={mess} className="h-20 w-60 max-w-full text-xl" />
           <div>
-            <h2 className="font-extrabold text-2xl">Swami Samartha Mess</h2>
+            <h2 className="font-extrabold text-2xl">{mess?.logo ? mess.messName : "Login"}</h2>
             <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold mt-0.5">
-              Portal Access Management
+              Log in to your mess
             </p>
           </div>
         </div>
@@ -173,17 +174,17 @@ function LoginForm() {
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Signing in...</span>
+                <span>Logging in...</span>
               </>
             ) : (
-              <span>Sign In</span>
+              <span>Log In</span>
             )}
           </button>
         </form>
         {role === "customer" && (
           <div className="mt-4 text-center">
             <Link href="/register" className="text-xs text-primary hover:underline font-semibold transition">
-              Don't have an account? Register here
+              New customer? Register here
             </Link>
           </div>
         )}
@@ -192,7 +193,7 @@ function LoginForm() {
       <div className="bg-muted/50 border-t border-border px-8 py-4 text-center">
         <Link href="/" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-medium transition">
           <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to Landing Page</span>
+          <span>Back to Home</span>
         </Link>
       </div>
     </div>
@@ -212,7 +213,7 @@ export default function LoginPage() {
       <button
         onClick={toggleTheme}
         className="absolute top-6 right-6 p-2 rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted transition"
-        aria-label="Toggle Theme"
+        aria-label="Switch light or dark mode"
       >
         {theme === "light" ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
       </button>

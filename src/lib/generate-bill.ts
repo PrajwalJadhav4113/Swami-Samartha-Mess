@@ -351,7 +351,7 @@ export async function generateBill(body: BillRequest, automatedMonth?: string) {
       additions.map(r => r._id.toString()).sort(), totalMealDetails, totalExtraItemsDetails,
     ]);
     if (body.expectedPeriod && body.expectedPeriod !== period) {
-      return NextResponse.json({ error: "The invoice or meals changed. Please preview again." }, { status: 409 });
+      return NextResponse.json({ error: "The bill or tiffins changed. Check the bill again." }, { status: 409 });
     }
     if (preview) {
       return NextResponse.json({
@@ -421,7 +421,7 @@ export async function generateBill(body: BillRequest, automatedMonth?: string) {
       }, { ...options, returnDocument: "after", runValidators: true });
       if (!bill) {
         if (session) await session.abortTransaction();
-        return NextResponse.json({ error: "Invoice changed. Please preview again." }, { status: 409 });
+        return NextResponse.json({ error: "The bill changed. Check it again." }, { status: 409 });
       }
     } else {
       const count = await Bill.countDocuments();
@@ -463,7 +463,7 @@ export async function generateBill(body: BillRequest, automatedMonth?: string) {
           });
           await Bill.deleteOne({ _id: bill._id });
         }
-        return NextResponse.json({ error: "An earlier invoice changed. Please preview again." }, { status: 409 });
+        return NextResponse.json({ error: "An old bill changed. Check this bill again." }, { status: 409 });
       }
     }
 
@@ -528,7 +528,7 @@ export async function generateBill(body: BillRequest, automatedMonth?: string) {
       await Notification.create({
         customerId,
         title: target ? "Bill Updated" : "New Bill Generated",
-        message: `Invoice #${bill.billNumber} has been ${target ? "updated" : "generated"}. Total amount payable: ₹${finalTotal}.`,
+        message: `Bill #${bill.billNumber} has been ${target ? "updated" : "generated"}. Amount to pay: ₹${finalTotal}.`,
         type: "bill_generated",
         link: `/customer/bills/${bill._id}`,
       });

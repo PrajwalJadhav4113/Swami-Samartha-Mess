@@ -173,7 +173,7 @@ function PaymentsLedgerContent() {
   const [showConfirm, setShowConfirm] = useState(false);
 
   useEffect(() => {
-    if (paymentsError) error(paymentsError.message || "Failed to load payment logs");
+    if (paymentsError) error(paymentsError.message || "Could not load payments");
   }, [paymentsError, error]);
 
   useEffect(() => {
@@ -205,7 +205,7 @@ function PaymentsLedgerContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customerId || !amount || !paymentMode) {
-      error("Customer, Mode, and Amount are required fields");
+      error("Choose a customer and payment method. Enter the amount.");
       return;
     }
 
@@ -234,9 +234,9 @@ function PaymentsLedgerContent() {
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to log payment");
+      if (!res.ok) throw new Error(data.error || "Could not save payment");
 
-      success(`Payment of ₹${numAmount} logged successfully!`, "Payment Recorded");
+      success(`Payment of ₹${numAmount} saved.`, "Payment Saved");
       setPaymentType("BILL_PAYMENT");
       setCustomerId("");
       setBillId("");
@@ -247,7 +247,7 @@ function PaymentsLedgerContent() {
       await revalidatePaymentCaches(affectedCustomerId);
       if (searchParams.get("customerId")) router.replace("/owner/payments");
     } catch (err: any) {
-      error(err.message || "Error logging payment");
+      error(err.message || "Could not save payment");
     } finally {
       setSubmitting(false);
     }
@@ -333,9 +333,9 @@ function PaymentsLedgerContent() {
       {/* Title Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Payments Ledger</h2>
+          <h2 className="text-2xl font-bold tracking-tight">Payments</h2>
           <p className="text-sm text-muted-foreground">
-            Log manual transactions and keep a ledger of customer payments.
+            Enter money received from customers. Choose bill payment or advance.
           </p>
         </div>
         <button
@@ -343,7 +343,7 @@ function PaymentsLedgerContent() {
           className="inline-flex items-center gap-2 bg-primary hover:bg-primary/95 text-white font-semibold px-4 py-2.5 rounded-xl hover-lift shadow-md transition self-start cursor-pointer"
         >
           <PlusCircle className="h-4.5 w-4.5" />
-          <span>Record Payment</span>
+          <span>Add Payment</span>
         </button>
       </div>
 
@@ -352,7 +352,7 @@ function PaymentsLedgerContent() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 backdrop-blur-sm p-4">
           <div className="w-full max-w-lg bg-card border border-border rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="px-6 py-4 border-b border-border flex items-center justify-between">
-              <h3 className="font-bold text-base">Record Customer Payment</h3>
+              <h3 className="font-bold text-base">Add Payment</h3>
               <button
                 onClick={() => {
                   setShowAddForm(false);
@@ -378,8 +378,8 @@ function PaymentsLedgerContent() {
                   }}
                   className="w-full px-3 py-2.5 bg-muted border border-transparent rounded-lg focus:outline-none focus:bg-card text-sm font-semibold cursor-pointer"
                 >
-                  <option value="BILL_PAYMENT">Bill Payment (Link to Invoice)</option>
-                  <option value="ADVANCE">Advance Payment / Customer Credit</option>
+                  <option value="BILL_PAYMENT">Bill Payment</option>
+                  <option value="ADVANCE">Advance Payment</option>
                 </select>
               </div>
 
@@ -405,14 +405,14 @@ function PaymentsLedgerContent() {
               {customerId && paymentType === "BILL_PAYMENT" && (
                 <div>
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                    Link to Pending Bill (Optional)
+                    Choose Unpaid Bill (Optional)
                   </label>
                   <select
                     value={billId}
                     onChange={(e) => handleBillChange(e.target.value)}
                     className="w-full px-3 py-2.5 bg-muted border border-transparent rounded-lg focus:outline-none focus:bg-card text-sm font-semibold cursor-pointer"
                   >
-                    <option value="">General Account Credit (Unlinked)</option>
+                    <option value="">No Bill Selected</option>
                     {unpaidBills.map((b) => (
                       <option key={b._id} value={b._id}>
                         {b.billNumber} (Due: ₹{b.finalTotal - b.amountPaid})
@@ -425,7 +425,7 @@ function PaymentsLedgerContent() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                    Payment Amount (₹)
+                    Amount Received (₹)
                   </label>
                   <input
                     type="number"
@@ -453,7 +453,7 @@ function PaymentsLedgerContent() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                    Payment Mode
+                    Payment Method
                   </label>
                   <select
                     value={paymentMode}
@@ -468,7 +468,7 @@ function PaymentsLedgerContent() {
                 </div>
                 <div>
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                    Transaction Reference (UPI/UTR)
+                    UPI or UTR Number
                   </label>
                   <input
                     type="text"
@@ -482,7 +482,7 @@ function PaymentsLedgerContent() {
 
               <div>
                 <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                  Internal Remarks
+                  Notes
                 </label>
                 <input
                   type="text"
@@ -510,7 +510,7 @@ function PaymentsLedgerContent() {
                   className="px-4 py-2 bg-primary hover:bg-primary/95 text-white font-semibold text-sm rounded-xl hover-lift shadow transition flex items-center gap-1.5 cursor-pointer"
                 >
                   {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  <span>Record Payment</span>
+                  <span>Add Payment</span>
                 </button>
               </div>
             </form>
@@ -543,8 +543,8 @@ function PaymentsLedgerContent() {
                 <div className="flex items-start gap-2.5 bg-amber-50 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/40 rounded-xl p-3 text-xs">
                   <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
                   <span className="text-amber-800 dark:text-amber-300 font-semibold">
-                    This payment has already been partially applied to bills (₹{editTotalAllocated} applied).
-                    The amount cannot be reduced below <strong>₹{editTotalAllocated}</strong>.
+                    ₹{editTotalAllocated} of this advance has already been used for bills.
+                    Enter at least <strong>₹{editTotalAllocated}</strong>.
                   </span>
                 </div>
               )}
@@ -590,7 +590,7 @@ function PaymentsLedgerContent() {
                 </div>
                 <div>
                   <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">
-                    Payment Mode
+                    Payment Method
                   </label>
                   <select
                     value={editPaymentMode}
@@ -609,7 +609,7 @@ function PaymentsLedgerContent() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">
-                    Transaction Reference
+                    Payment Reference
                   </label>
                   <input
                     type="text"
@@ -643,7 +643,7 @@ function PaymentsLedgerContent() {
                   required
                   value={editReason}
                   onChange={(e) => setEditReason(e.target.value)}
-                  placeholder="e.g. Customer paid additional amount, correction"
+                  placeholder="e.g. Customer paid more"
                   className="w-full px-3 py-2.5 bg-muted border border-transparent rounded-xl focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
                 />
               </div>
@@ -710,8 +710,8 @@ function PaymentsLedgerContent() {
             </div>
 
             <p className="text-[11px] text-muted-foreground bg-muted/40 border border-border/50 rounded-lg px-3 py-2">
-              This will update the customer's available advance credit accordingly.
-              The original payment record is preserved in the edit history.
+              This will change the customer’s remaining advance.
+              You can see the old amount under History.
             </p>
 
             <div className="flex gap-3">
@@ -772,14 +772,14 @@ function PaymentsLedgerContent() {
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 gap-3">
           <Loader2 className="h-8 w-8 text-primary animate-spin" />
-          <p className="text-sm text-muted-foreground">Retrieving payment logs...</p>
+          <p className="text-sm text-muted-foreground">Loading payments...</p>
         </div>
       ) : filteredPayments.length === 0 ? (
         <div className="bg-card border border-border p-12 text-center rounded-2xl">
           <CircleDollarSign className="h-10 w-10 text-muted-foreground/60 mx-auto mb-3" />
           <h4 className="font-bold text-sm">No Payments Recorded</h4>
           <p className="text-xs text-muted-foreground max-w-xs mx-auto mt-1">
-            Log your first payment entry using the button above.
+            Tap Add Payment to enter money received.
           </p>
         </div>
       ) : (
@@ -789,7 +789,7 @@ function PaymentsLedgerContent() {
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-muted-foreground text-xs font-bold uppercase">
-                  <th className="px-6 py-4">Transaction Date</th>
+                  <th className="px-6 py-4">Payment Date</th>
                   <th className="px-6 py-4">Customer</th>
                   <th className="px-6 py-4">Amount</th>
                   <th className="px-6 py-4">Method</th>
@@ -820,7 +820,7 @@ function PaymentsLedgerContent() {
                       <td className="px-6 py-4 text-xs font-semibold">
                         {p.paymentType === "ADVANCE" ? (
                           <div className="space-y-1">
-                            <span className="text-indigo-600 font-bold block">💰 Advance Credit</span>
+                            <span className="text-indigo-600 font-bold block">💰 Advance</span>
                             {p.allocations && p.allocations.length > 0 ? (
                               <div className="space-y-0.5 text-[10px] text-muted-foreground">
                                 {p.allocations.map((alloc: any, idx: number) => (
@@ -906,7 +906,7 @@ function PaymentsLedgerContent() {
                           <div className="space-y-3">
                             <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
                               <History className="h-3 w-3" />
-                              Payment Edit History ({p.editHistory.length} edit{p.editHistory.length > 1 ? "s" : ""})
+                              Payment Changes ({p.editHistory.length} edit{p.editHistory.length > 1 ? "s" : ""})
                             </p>
                             <div className="space-y-2">
                               {p.editHistory.map((entry, idx) => (
@@ -990,7 +990,7 @@ function PaymentsLedgerContent() {
 
                   {p.paymentType === "ADVANCE" ? (
                     <div className="text-right">
-                      <span className="text-indigo-600 font-bold block text-[11px]">💰 Advance Credit</span>
+                      <span className="text-indigo-600 font-bold block text-[11px]">💰 Advance</span>
                       {p.remainingAmount !== undefined && p.remainingAmount > 0 && (
                         <span className="text-emerald-600 text-[10px] font-semibold">
                           ₹{p.remainingAmount} available
@@ -1078,7 +1078,7 @@ export default function PaymentsLedger() {
       fallback={
         <div className="flex flex-col items-center justify-center py-20 gap-3">
           <Loader2 className="h-8 w-8 text-primary animate-spin" />
-          <p className="text-sm text-muted-foreground">Loading payments ledger...</p>
+          <p className="text-sm text-muted-foreground">Loading payments...</p>
         </div>
       }
     >

@@ -112,7 +112,7 @@ export default function MenuMaster() {
       success(`Menu item "${editName}" updated successfully`);
       mutateMenu(); // confirm with server data
     } catch (err: any) {
-      error(err.message || "Error saving menu item modifications");
+      error(err.message || "Could not save changes");
       mutateMenu(); // roll back optimistic update
     } finally {
       setUpdating(false);
@@ -120,7 +120,7 @@ export default function MenuMaster() {
   };
 
   const handleDeleteItem = async (id: string, itemName: string) => {
-    if (!confirm(`Are you sure you want to delete "${itemName}"? This will impact pricing configs for future records.`)) return;
+    if (!confirm(`Are you sure you want to delete "${itemName}"? This item will no longer be available for new entries.`)) return;
     // Optimistic remove
     mutateMenu((prev) => prev?.filter((item) => item._id !== id), false);
     try {
@@ -157,7 +157,7 @@ export default function MenuMaster() {
         throw new Error();
       }
     } catch (err) {
-      error("Failed to toggle status");
+      error("Could not change status");
       mutateMenu(); // roll back
     }
   };
@@ -167,9 +167,9 @@ export default function MenuMaster() {
       {/* Title Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Menu Master</h2>
+          <h2 className="text-2xl font-bold tracking-tight">Menu & Rates</h2>
           <p className="text-sm text-muted-foreground">
-            Configure items and prices dynamically. Add unlimited new items without modifying code.
+            Add tiffins and extra items. Set regular and special rates.
           </p>
         </div>
         <button
@@ -186,7 +186,7 @@ export default function MenuMaster() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 backdrop-blur-sm p-4">
           <div className="w-full max-w-md bg-card border border-border rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="px-6 py-4 border-b border-border flex items-center justify-between">
-              <h3 className="font-bold text-base">New Menu Configuration</h3>
+              <h3 className="font-bold text-base">Add Menu Item</h3>
               <button
                 onClick={() => setShowAddForm(false)}
                 className="text-muted-foreground hover:text-foreground text-sm font-semibold px-2 py-1 rounded-lg hover:bg-muted"
@@ -222,13 +222,13 @@ export default function MenuMaster() {
                   >
                     <option value="Tiffin">Tiffin</option>
                     <option value="Extra">Extra</option>
-                    <option value="Beverage">Beverage</option>
+                    <option value="Beverage">Drink</option>
                     <option value="Sweet">Sweet</option>
                   </select>
                 </div>
                 <div>
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                    Normal (₹)
+                    Regular (₹)
                   </label>
                   <input
                     type="number"
@@ -267,7 +267,7 @@ export default function MenuMaster() {
                   className="px-4 py-2 bg-primary hover:bg-primary/95 text-white font-semibold text-sm rounded-xl hover-lift shadow transition flex items-center gap-1.5 cursor-pointer"
                 >
                   {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  <span>Save Configuration</span>
+                  <span>Save</span>
                 </button>
               </div>
             </form>
@@ -286,7 +286,7 @@ export default function MenuMaster() {
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
-          Normal Pricing
+          Regular Rates
         </button>
         <button
           onClick={() => setActivePricingTab("special")}
@@ -296,21 +296,21 @@ export default function MenuMaster() {
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
-          <span>⭐ Special Customer Pricing</span>
+          <span>⭐ Special Rates</span>
         </button>
       </div>
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 gap-3">
           <Loader2 className="h-8 w-8 text-primary animate-spin" />
-          <p className="text-sm text-muted-foreground">Loading menu configuration...</p>
+          <p className="text-sm text-muted-foreground">Loading menu...</p>
         </div>
       ) : items.length === 0 ? (
         <div className="bg-card border border-border p-12 text-center rounded-2xl">
           <MenuIcon className="h-10 w-10 text-muted-foreground/60 mx-auto mb-3" />
-          <h4 className="font-bold text-sm">No Menu Items Configured</h4>
+          <h4 className="font-bold text-sm">No Items Yet</h4>
           <p className="text-xs text-muted-foreground max-w-xs mx-auto mt-1">
-            Build your active prices master. Register your first item using the button above.
+            Tap Add Menu Item to enter your first item and rate.
           </p>
         </div>
       ) : (
@@ -323,7 +323,7 @@ export default function MenuMaster() {
                   <th className="px-6 py-4">Item Name</th>
                   <th className="px-6 py-4">Category</th>
                   <th className="px-6 py-4">
-                    {activePricingTab === "special" ? "Special Price (₹)" : "Normal Price (₹)"}
+                    {activePricingTab === "special" ? "Special Rate (₹)" : "Regular Rate (₹)"}
                   </th>
                   <th className="px-6 py-4">Active Status</th>
                   <th className="px-6 py-4 text-right">Actions</th>
@@ -357,7 +357,7 @@ export default function MenuMaster() {
                           >
                             <option value="Tiffin">Tiffin</option>
                             <option value="Extra">Extra</option>
-                            <option value="Beverage">Beverage</option>
+                            <option value="Beverage">Drink</option>
                             <option value="Sweet">Sweet</option>
                           </select>
                         ) : (
@@ -496,7 +496,7 @@ export default function MenuMaster() {
                           >
                             <option value="Tiffin">Tiffin</option>
                             <option value="Extra">Extra</option>
-                            <option value="Beverage">Beverage</option>
+                            <option value="Beverage">Drink</option>
                             <option value="Sweet">Sweet</option>
                           </select>
                         ) : (

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { CircleDollarSign, Loader2, Link as LinkIcon, DollarSign } from "lucide-react";
 import Link from "next/link";
+import { UpiPaymentCard } from "../UpiPaymentCard";
 
 interface PaymentItem {
   _id: string;
@@ -41,7 +42,7 @@ export default function CustomerPaymentsHistory() {
     setLoading(true);
     try {
       const res = await fetch("/api/customer/payments");
-      if (!res.ok) throw new Error("Could not retrieve payments ledger");
+      if (!res.ok) throw new Error("Could not load payments");
       const data = await res.json();
       setPayments(data);
     } catch (err: any) {
@@ -57,24 +58,21 @@ export default function CustomerPaymentsHistory() {
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto animate-in fade-in duration-300">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight">Payment History</h2>
-        <p className="text-sm text-muted-foreground">
-          Audit trail of payments credited to your account balances.
-        </p>
-      </div>
+      <h2 className="text-2xl font-bold tracking-tight">Payments</h2>
+      <UpiPaymentCard />
+      <h3 className="text-lg font-bold">Payment History</h3>
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 gap-3">
           <Loader2 className="h-8 w-8 text-primary animate-spin" />
-          <p className="text-sm text-muted-foreground">Loading payment logs...</p>
+          <p className="text-sm text-muted-foreground">Loading payments...</p>
         </div>
       ) : payments.length === 0 ? (
         <div className="bg-card border border-border p-12 text-center rounded-2xl">
           <CircleDollarSign className="h-10 w-10 text-muted-foreground/60 mx-auto mb-3" />
           <h4 className="font-bold text-sm">No Payments Recorded</h4>
           <p className="text-xs text-muted-foreground max-w-xs mx-auto mt-1">
-            No payments have been registered in the database for your account yet.
+            No payments yet.
           </p>
         </div>
       ) : (
@@ -86,7 +84,7 @@ export default function CustomerPaymentsHistory() {
                   <th className="px-6 py-4">Receipt Date</th>
                   <th className="px-6 py-4">Amount Paid</th>
                   <th className="px-6 py-4">Method</th>
-                  <th className="px-6 py-4">Linked Invoice / Ref</th>
+                  <th className="px-6 py-4">Bill / Payment ID</th>
                   <th className="px-6 py-4">Remarks</th>
                 </tr>
               </thead>
@@ -103,7 +101,7 @@ export default function CustomerPaymentsHistory() {
                     <td className="px-6 py-4 text-xs font-semibold">
                       {p.paymentType === "ADVANCE" ? (
                         <div className="space-y-1">
-                          <span className="text-indigo-600 font-bold block">💰 Advance Credit</span>
+                          <span className="text-indigo-600 font-bold block">💰 Advance</span>
                           {p.allocations && p.allocations.length > 0 ? (
                             <div className="space-y-0.5 text-[10px] text-muted-foreground font-semibold">
                               {p.allocations.map((alloc: any, idx: number) => (

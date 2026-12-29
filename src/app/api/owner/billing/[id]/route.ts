@@ -59,7 +59,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     // 1. Fetch the bill first to get customer details
     const bill = await Bill.findById(id);
     if (bill?.isCarriedForward) {
-      return NextResponse.json({ error: "This balance has moved to a newer invoice. Open the current bill instead." }, { status: 409 });
+      return NextResponse.json({ error: "This balance has moved to a newer bill. Open the current bill instead." }, { status: 409 });
     }
     if (!bill) {
       return NextResponse.json({ error: "Bill not found" }, { status: 404 });
@@ -136,7 +136,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
     const bill = await Bill.findById(id);
     if (bill?.isCarriedForward) {
-      return NextResponse.json({ error: "This balance has moved to a newer invoice. Open the current bill instead." }, { status: 409 });
+      return NextResponse.json({ error: "This balance has moved to a newer bill. Open the current bill instead." }, { status: 409 });
     }
     if (!bill) {
       return NextResponse.json({ error: "Bill not found" }, { status: 404 });
@@ -151,7 +151,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           amount: diff,
           paymentDate: new Date(),
           paymentMode: "cash",
-          notes: "Settled directly from Invoice details page",
+          notes: "Marked paid on the bill",
         });
       }
       bill.amountPaid = bill.finalTotal;
@@ -184,7 +184,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     await connectToDatabase();
     const bill = await Bill.findById(id);
     if (bill?.isCarriedForward) {
-      return NextResponse.json({ error: "This balance has moved to a newer invoice. Open the current bill instead." }, { status: 409 });
+      return NextResponse.json({ error: "This balance has moved to a newer bill. Open the current bill instead." }, { status: 409 });
     }
     if (!bill) {
       return NextResponse.json({ error: "Bill not found" }, { status: 404 });
@@ -193,7 +193,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     // Superseded bills are read-only — the active bill for the period must be edited instead
     if (bill.status === "SUPERSEDED") {
       return NextResponse.json(
-        { error: "This bill has been superseded and is read-only. Please edit the current active bill for this billing period." },
+        { error: "This bill was replaced. Open the new bill to make changes." },
         { status: 400 }
       );
     }
@@ -214,7 +214,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const prevBal = parseFloat(previousBalance || 0);
     
     if (prevBal !== bill.previousBalance) {
-      return NextResponse.json({ error: "The balance from earlier invoices cannot be edited manually." }, { status: 409 });
+      return NextResponse.json({ error: "The balance from earlier bills cannot be edited manually." }, { status: 409 });
     }
     const newSubtotal = mealsTotal + extrasTotal + prevBal;
     const newFinalTotal = Math.max(0, newSubtotal - disc - adv);
@@ -324,7 +324,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const auditRecord = {
       changedBy: "Owner",
       changedAt: new Date(),
-      reason: adjustmentReason || "Invoice corrected by owner",
+      reason: adjustmentReason || "Bill corrected by owner",
       originalAmount: bill.originalTotal,
       adjustmentAmount: newFinalTotal - bill.originalTotal,
       finalAmount: newFinalTotal,
@@ -398,7 +398,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
           paymentType: "ADVANCE",
           paymentDate: new Date(),
           paymentMode: "other",
-          notes: `Excess credit converted from bill adjustment on #${bill.billNumber} (${adjustmentReason || "Invoice corrected"})`,
+          notes: `Excess credit converted from bill adjustment on #${bill.billNumber} (${adjustmentReason || "Bill corrected"})`,
           remainingAmount: excessCredit,
           allocations: [],
         });

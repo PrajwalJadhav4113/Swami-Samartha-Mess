@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import { useToast } from "@/components/ui/Toast";
-import { Utensils, AlertCircle, CircleDollarSign, CalendarDays, QrCode, CreditCard, Clock, IndianRupee, Loader2 } from "lucide-react";
+import { Utensils, AlertCircle, CircleDollarSign, CalendarDays, CreditCard, Clock, IndianRupee, Loader2 } from "lucide-react";
+import { UpiPaymentCard } from "../UpiPaymentCard";
 import { formatBillingPeriod } from "@/lib/date-utils";
 import type { MonthlyActivity } from "@/lib/customer-activity";
 import MonthlyActivityCharts from "./MonthlyActivityCharts";
@@ -32,49 +33,36 @@ interface DashboardData {
   } | null;
 }
 
-interface BusinessSettings {
-  messName: string;
-  address: string;
-  contactNumber: string;
-  upiId?: string;
-  upiQrCode?: string;
-}
 
 export default function CustomerDashboard() {
   const { error } = useToast();
   
   const [data, setData] = useState<DashboardData | null>(null);
-  const [settings, setSettings] = useState<BusinessSettings | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function loadDashboardAndSettings() {
+    async function loadDashboard() {
       try {
         const res = await fetch("/api/customer/dashboard");
-        if (!res.ok) throw new Error("Failed to load customer metrics");
+        if (!res.ok) throw new Error("Could not load your details");
         const dashboardData = await res.json();
         setData(dashboardData);
 
-        const settingsRes = await fetch("/api/owner/settings");
-        if (settingsRes.ok) {
-          const settingsData = await settingsRes.json();
-          setSettings(settingsData);
-        }
       } catch (err: any) {
-        error(err.message || "Failed to load dashboard metrics");
+        error(err.message || "Could not load today’s details");
       } finally {
         setLoading(false);
       }
     }
 
-    loadDashboardAndSettings();
+    loadDashboard();
   }, [error]);
 
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-3">
         <Loader2 className="h-8 w-8 text-primary animate-spin" />
-        <p className="text-sm text-muted-foreground">Preparing your dashboard panel...</p>
+        <p className="text-sm text-muted-foreground">Loading your details...</p>
       </div>
     );
   }
@@ -85,9 +73,9 @@ export default function CustomerDashboard() {
     <div className="space-y-8 animate-in fade-in duration-300">
       {/* Title Header */}
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold tracking-tight">Portal Homepage</h2>
+        <h2 className="text-2xl font-bold tracking-tight">My Tiffins</h2>
         <p className="text-sm text-muted-foreground">
-          View your daily meal records, outstanding invoice balances, and scan to pay.
+          Check your tiffins and amount due. Scan the QR to pay.
         </p>
       </div>
 
@@ -107,7 +95,7 @@ export default function CustomerDashboard() {
               Bill #{data.latestBill.billNumber}
             </h3>
             <p className="text-xs text-white/90">
-              Amount Payable: <span className="font-black text-white text-sm">₹{data.latestBill.finalTotal - data.latestBill.amountPaid}</span> • Status: <span className="font-bold capitalize">{data.latestBill.paymentStatus.replace("_", " ")}</span>
+              Amount to Pay: <span className="font-black text-white text-sm">₹{data.latestBill.finalTotal - data.latestBill.amountPaid}</span> • Status: <span className="font-bold capitalize">{data.latestBill.paymentStatus.replace("_", " ")}</span>
             </p>
           </div>
           <Link
@@ -185,10 +173,10 @@ export default function CustomerDashboard() {
             <CircleDollarSign className="h-5 w-5" />
           </div>
           <div>
-            <span className="text-xs text-muted-foreground font-semibold block">Outstanding Balance Due</span>
+            <span className="text-xs text-muted-foreground font-semibold block">Amount Due (Baki)</span>
             <span className="text-2xl font-bold block text-rose-600 mt-1">₹{data.outstandingAmount}</span>
             <Link href="/customer/bills" className="text-[10px] text-primary hover:underline font-semibold uppercase mt-1 block">
-              View Itemized Bills &rarr;
+              View Bills &rarr;
             </Link>
           </div>
         </div>
@@ -200,10 +188,10 @@ export default function CustomerDashboard() {
               <IndianRupee className="h-5 w-5" />
             </div>
             <div>
-              <span className="text-xs text-muted-foreground font-semibold block">Available Advance Credit</span>
+              <span className="text-xs text-muted-foreground font-semibold block">Advance Left</span>
               <span className="text-2xl font-bold block text-indigo-600 mt-1">₹{data.advanceBalance}</span>
               <span className="text-[10px] text-muted-foreground font-semibold mt-1 block">
-                Will automatically apply to next invoice.
+                This amount will be used for your next bill.
               </span>
             </div>
           </div>
@@ -220,7 +208,7 @@ export default function CustomerDashboard() {
           <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-4">
             <h3 className="font-bold text-base flex items-center gap-2">
               <Utensils className="h-5 w-5 text-primary" />
-              <span>Swami Samartha Menu & Pricing</span>
+              <span>Menu & Rates</span>
             </h3>
             
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -242,20 +230,20 @@ export default function CustomerDashboard() {
           <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-4">
             <h3 className="font-bold text-base flex items-center gap-2">
               <Clock className="h-5 w-5 text-zinc-500" />
-              <span>Recent Payments Ledger</span>
+              <span>Recent Payments</span>
             </h3>
 
             {data.recentPayments.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-4 text-center">No payment entries found in ledger history.</p>
+              <p className="text-xs text-muted-foreground py-4 text-center">No payments yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm font-medium">
                   <thead>
                     <tr className="border-b border-border text-muted-foreground text-xs font-bold uppercase">
                       <th className="pb-2">Date</th>
-                      <th className="pb-2">Amount Recd.</th>
+                      <th className="pb-2">Amount Paid</th>
                       <th className="pb-2">Method</th>
-                      <th className="pb-2">Linked Invoice / Ref</th>
+                      <th className="pb-2">Bill / Payment ID</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -265,7 +253,7 @@ export default function CustomerDashboard() {
                         <td className="py-3 text-xs text-emerald-600 font-bold">₹{p.amount}</td>
                         <td className="py-3 text-xs uppercase">{p.paymentMode}</td>
                         <td className="py-3 text-[11px] text-muted-foreground">
-                          {p.billId ? `Linked: ${p.billId.billNumber}` : p.transactionReference || "General Account Credit"}
+                          {p.billId ? `Linked: ${p.billId.billNumber}` : p.transactionReference || "Advance"}
                         </td>
                       </tr>
                     ))}
@@ -276,41 +264,7 @@ export default function CustomerDashboard() {
           </div>
         </div>
 
-        {/* Scan to Pay QR Block */}
-        <div className="lg:col-span-4 bg-card border border-border p-6 rounded-2xl shadow-sm flex flex-col justify-between self-start gap-4">
-          <div className="space-y-4">
-            <h3 className="font-bold text-base flex items-center gap-2">
-              <QrCode className="h-5 w-5 text-primary" />
-              <span>UPI Instant Payment</span>
-            </h3>
-            
-            {settings?.upiId ? (
-              <div className="space-y-4 text-center">
-                <div className="h-48 w-48 bg-white border border-border p-3.5 rounded-2xl mx-auto flex items-center justify-center">
-                  {settings.upiQrCode ? (
-                    <img src={settings.upiQrCode} alt="UPI QR Scanner" className="h-full w-full object-contain" />
-                  ) : (
-                    <QrCode className="h-full w-full text-muted-foreground" />
-                  )}
-                </div>
-
-                <div className="bg-muted p-3.5 rounded-xl border border-border text-left space-y-1">
-                  <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider block">
-                    Billed payee:
-                  </span>
-                  <span className="text-xs font-bold block">{settings.messName}</span>
-                  <span className="text-[10px] text-muted-foreground block font-semibold select-all truncate mt-0.5">
-                    UPI ID: {settings.upiId}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground italic py-6 text-center">
-                Owner has not registered active UPI parameters yet. Payments can be settled in cash directly.
-              </p>
-            )}
-          </div>
-        </div>
+        <UpiPaymentCard className="self-start lg:col-span-4" />
       </div>
     </div>
   );

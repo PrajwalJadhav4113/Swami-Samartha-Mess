@@ -4,10 +4,13 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
 import { useTheme } from "@/components/ui/ThemeProvider";
+import { useBusinessSettings } from "@/lib/useBusinessSettings";
+import { MessLogo } from "@/components/MessLogo";
 import { Lock, User, Phone, MapPin, Mail, Moon, Sun, ArrowLeft, Loader2 } from "lucide-react";
 import Link from "next/link";
 
 export default function RegisterPage() {
+  const { data: mess } = useBusinessSettings(true);
   const router = useRouter();
   const { success, error } = useToast();
   const { theme, toggleTheme } = useTheme();
@@ -42,7 +45,7 @@ export default function RegisterPage() {
         throw new Error(data.error || "Registration failed");
       }
 
-      success("Account registered! Please wait for admin approval.", "Registration Successful");
+      success("Your details are saved. Please wait for the mess owner to approve your account.", "Registration Successful");
       router.push("/login?role=customer");
     } catch (err: any) {
       error(err.message || "Something went wrong during registration");
@@ -70,13 +73,11 @@ export default function RegisterPage() {
         <div className="p-8">
           {/* Brand */}
           <div className="flex flex-col items-center text-center gap-2 mb-8">
-            <div className="h-12 w-12 rounded-2xl bg-primary flex items-center justify-center text-white font-bold glow-primary text-xl">
-              SS
-            </div>
+            <MessLogo mess={mess} className="h-20 w-60 max-w-full text-xl" />
             <div>
               <h2 className="font-extrabold text-2xl">Create Account</h2>
               <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold mt-0.5">
-                Join Swami Samartha Mess
+                Join {mess?.messName || "our mess"}
               </p>
             </div>
           </div>
@@ -104,7 +105,7 @@ export default function RegisterPage() {
 
             <div>
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
-                Mobile Number * (Used for Sign In)
+                Mobile Number * (for login)
               </label>
               <div className="relative">
                 <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-muted-foreground">
@@ -162,7 +163,7 @@ export default function RegisterPage() {
 
             <div>
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
-                Dietary Preference *
+                Food Choice *
               </label>
               <div className="grid grid-cols-2 gap-3 mt-1">
                 <button
@@ -185,7 +186,7 @@ export default function RegisterPage() {
                       : "bg-muted border-transparent text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  Eat Both (Veg/Non-Veg)
+                  Veg & Non-Veg
                 </button>
               </div>
             </div>
@@ -222,7 +223,7 @@ export default function RegisterPage() {
                   <span>Registering...</span>
                 </>
               ) : (
-                <span>Register Account</span>
+                <span>Create Account</span>
               )}
             </button>
           </form>
@@ -230,11 +231,11 @@ export default function RegisterPage() {
 
         <div className="bg-muted/50 border-t border-border px-8 py-4 text-center flex flex-col gap-2">
           <Link href="/login?role=customer" className="text-xs text-primary hover:underline font-semibold transition">
-            Already have an account? Sign In
+            Already registered? Log In
           </Link>
           <Link href="/" className="inline-flex items-center justify-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-medium transition">
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Landing Page</span>
+            <span>Back to Home</span>
           </Link>
         </div>
       </div>

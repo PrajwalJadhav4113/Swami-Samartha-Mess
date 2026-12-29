@@ -73,7 +73,7 @@ export async function POST(request: Request) {
         _id: billId, customerId, isCarriedForward: { $ne: true },
         status: { $nin: ["SUPERSEDED", "CANCELLED"] },
       });
-      if (!payable) return NextResponse.json({ error: "This invoice is no longer payable." }, { status: 409 });
+      if (!payable) return NextResponse.json({ error: "You cannot pay this bill. Check the latest bill." }, { status: 409 });
     }
 
     // 2. Create the payment record

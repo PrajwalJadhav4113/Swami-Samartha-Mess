@@ -63,6 +63,7 @@ interface MenuItem {
   name: string;
   category: string;
   price: number;
+  specialPrice: number;
   isActive: boolean;
 }
 
@@ -245,8 +246,8 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
 
       if (res.ok) {
         success(
-          status === "paid" ? "Invoice marked as paid" : "Invoice marked as pending",
-          "Invoice Updated"
+          status === "paid" ? "Bill marked paid" : "Bill marked unpaid",
+          "Bill Updated"
         );
         await Promise.all([
           globalMutate(
@@ -303,7 +304,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to update profile");
 
-      success("Profile updated successfully!");
+      success("Customer details saved");
       setEditPassword("");
       await Promise.all([mutateCustomer(), revalidateCustomerListCaches()]);
     } catch (err: any) {
@@ -318,7 +319,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
     try {
       const res = await fetch(`/api/owner/customers/${id}`, { method: "DELETE" });
       if (res.ok) {
-        success("Customer profile deleted successfully");
+        success("Customer deleted");
         await revalidateCustomerListCaches();
         router.push("/owner/customers");
       } else {
@@ -353,7 +354,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
         throw new Error(data.error || "Failed to add holiday");
       }
 
-      success("Holiday successfully logged!");
+      success("Holiday saved");
       setHolidayStart("");
       setHolidayEnd("");
       setHolidayReason("");
@@ -369,7 +370,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-3">
         <Loader2 className="h-10 w-10 text-primary animate-spin" />
-        <p className="text-sm text-muted-foreground">Retrieving customer portfolio...</p>
+        <p className="text-sm text-muted-foreground">Loading customer details...</p>
       </div>
     );
   }
@@ -424,32 +425,32 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
           className="inline-flex items-center gap-1.5 px-4 py-2 border border-rose-200 text-rose-600 dark:border-rose-950/40 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 text-xs font-semibold rounded-xl transition cursor-pointer self-start md:self-auto"
         >
           <Trash2 className="h-4 w-4" />
-          <span>Delete Profile</span>
+          <span>Delete Customer</span>
         </button>
       </div>
 
       {/* Financial Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex flex-col justify-between">
-          <span className="text-xs text-muted-foreground font-semibold block">Total Bills (Lifetime)</span>
+          <span className="text-xs text-muted-foreground font-semibold block">Total Bills</span>
           <span className="text-xl font-extrabold text-foreground mt-1 block">
             ₹{customer.financials?.totalBills || 0}
           </span>
         </div>
         <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex flex-col justify-between">
-          <span className="text-xs text-muted-foreground font-semibold block">Total Paid (Lifetime)</span>
+          <span className="text-xs text-muted-foreground font-semibold block">Total Paid</span>
           <span className="text-xl font-extrabold text-emerald-600 mt-1 block">
             ₹{customer.financials?.totalPaid || 0}
           </span>
         </div>
         <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex flex-col justify-between">
-          <span className="text-xs text-muted-foreground font-semibold block">💰 Available Advance Credit</span>
+          <span className="text-xs text-muted-foreground font-semibold block">💰 Advance Left</span>
           <span className="text-xl font-extrabold text-indigo-600 mt-1 block">
             ₹{customer.financials?.advanceBalance || 0}
           </span>
         </div>
         <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex flex-col justify-between">
-          <span className="text-xs text-muted-foreground font-semibold block">Net Outstanding Due</span>
+          <span className="text-xs text-muted-foreground font-semibold block">Amount Due (Baki)</span>
           <span className={`text-xl font-extrabold mt-1 block ${(customer.financials?.outstanding || 0) > 0 ? "text-rose-600" : "text-muted-foreground"}`}>
             ₹{customer.financials?.outstanding || 0}
           </span>
@@ -468,11 +469,11 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
-            {tab === "info" && "Profile Details"}
-            {tab === "meals" && "Meal History"}
+            {tab === "info" && "Customer Details"}
+            {tab === "meals" && "Tiffin History"}
             {tab === "bills" && "Bill History"}
             {tab === "payments" && "Payment History"}
-            {tab === "holidays" && "Registered Leaves"}
+            {tab === "holidays" && "Holidays"}
           </button>
         ))}
       </div>
@@ -484,7 +485,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
           <div className="bg-card border border-border p-6 rounded-2xl shadow-sm max-w-2xl">
             <h3 className="font-bold text-base mb-4 flex items-center gap-2">
               <User className="h-5 w-5 text-primary" />
-              <span>Edit Account Information</span>
+              <span>Edit Customer Details</span>
             </h3>
             
             <form onSubmit={handleUpdateProfile} className="space-y-4">
@@ -571,7 +572,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                 </div>
                 <div>
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                    Dietary Preference
+                    Food Choice
                   </label>
                   <select
                     value={editDietPreference}
@@ -579,7 +580,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                     className="w-full px-3 py-2.5 bg-muted border border-transparent rounded-lg focus:outline-none focus:bg-card text-sm font-semibold"
                   >
                     <option value="veg">Vegetarian</option>
-                    <option value="both">Eat Both (Veg/Non-Veg)</option>
+                    <option value="both">Veg & Non-Veg</option>
                   </select>
                 </div>
               </div>
@@ -599,19 +600,19 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                    Custom Thali Rate (₹)
+                    Thali Rate (₹)
                   </label>
                   <input
                     type="number"
                     value={editDefaultRate}
                     onChange={(e) => setEditDefaultRate(e.target.value ? Number(e.target.value) : "")}
-                    placeholder="Leave blank for global default"
+                    placeholder="Leave blank for regular rate"
                     className="w-full px-3 py-2 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
                   />
                 </div>
                 <div>
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                    Fixed Monthly Discount (₹)
+                    Monthly Discount (₹)
                   </label>
                   <input
                     type="number"
@@ -627,21 +628,21 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                      Pricing Profile Type
+                      Rate Type
                     </label>
                     <select
                       value={editPricingType}
                       onChange={(e) => setEditPricingType(e.target.value as any)}
                       className="w-full px-3 py-2.5 bg-muted border border-transparent rounded-lg focus:outline-none focus:bg-card text-sm font-semibold"
                     >
-                      <option value="standard">Normal Customer Pricing</option>
-                      <option value="special">⭐ Special Customer Pricing</option>
+                      <option value="standard">Regular Rates</option>
+                      <option value="special">⭐ Special Rates</option>
                     </select>
                   </div>
                   {editPricingType === "special" && (
                     <div className="flex items-end">
                       <span className="text-[10px] font-bold px-2.5 py-1.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200/50 mb-1 flex items-center gap-1 shadow-sm animate-pulse-subtle">
-                        ⭐ Special Customer Pricing Active
+                        ⭐ Special Rates On
                       </span>
                     </div>
                   )}
@@ -650,10 +651,10 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                 {editPricingType === "special" && (
                   <div className="bg-muted/40 border border-border rounded-xl p-4 space-y-3">
                     <span className="text-xs font-bold text-muted-foreground uppercase block border-b border-border/50 pb-1.5 flex items-center gap-1">
-                      ⭐ Shared Special Pricing Preview
+                      ⭐ Special Rates
                     </span>
                     <p className="text-[10px] text-muted-foreground leading-normal mb-2">
-                      These are the centrally configured shared rates applied automatically to all Special Customers.
+                      All special customers get these rates. Change them in Menu & Rates.
                     </p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3 max-h-60 overflow-y-auto pr-1">
                       {menuItems.map((item) => (
@@ -678,7 +679,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                 className="inline-flex items-center gap-1.5 bg-primary hover:bg-primary/95 text-white font-semibold text-sm px-4 py-2 rounded-xl hover-lift shadow transition mt-2 cursor-pointer"
               >
                 <Save className="h-4 w-4" />
-                <span>Save Updates</span>
+                <span>Save Changes</span>
               </button>
             </form>
           </div>
@@ -689,19 +690,19 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
           <div className="bg-card border border-border p-6 rounded-2xl shadow-sm">
             <h3 className="font-bold text-base mb-4 flex items-center gap-2">
               <Utensils className="h-5 w-5 text-violet-500" />
-              <span>Meal Consumption Log (Last 60 records)</span>
+              <span>Last 60 Tiffin Entries</span>
             </h3>
             
             {mealRecords.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-6 text-center">No meal entries logged for this customer yet.</p>
+              <p className="text-xs text-muted-foreground py-6 text-center">No tiffin entries yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b border-border text-muted-foreground text-xs font-bold uppercase">
                       <th className="pb-3">Date</th>
-                      <th className="pb-3">Morning Meal</th>
-                      <th className="pb-3">Night Meal</th>
+                      <th className="pb-3">Lunch</th>
+                      <th className="pb-3">Dinner</th>
                       <th className="pb-3">Extra Items</th>
                       <th className="pb-3">Notes</th>
                     </tr>
@@ -765,24 +766,24 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                 className="inline-flex items-center gap-1.5 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold px-3 py-1.5 rounded-lg transition"
               >
                 <PlusCircle className="h-3.5 w-3.5" />
-                <span>Generate Bill</span>
+                <span>Make Bill</span>
               </Link>
             </div>
             <p className="text-xs text-muted-foreground mb-4">
-              Current and previous bills, including bills replaced by a newer invoice.
+              New and old bills are shown here. Replaced bills are for your records only.
             </p>
 
             {bills.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-6 text-center">No bills generated for this customer yet.</p>
+              <p className="text-xs text-muted-foreground py-6 text-center">No bills yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b border-border text-muted-foreground text-xs font-bold uppercase">
                       <th className="pb-3">Bill No.</th>
-                      <th className="pb-3">Billing Period</th>
+                      <th className="pb-3">Bill Dates</th>
                       <th className="pb-3">Final Total</th>
-                      <th className="pb-3">Outstanding</th>
+                      <th className="pb-3">Amount Due</th>
                       <th className="pb-3">Status</th>
                       <th className="pb-3">Action</th>
                     </tr>
@@ -798,7 +799,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                                 ? "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400"
                                 : "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
                             }`}>
-                              {b.status === "SUPERSEDED" ? "Superseded" : "Cancelled"}
+                              {b.status === "SUPERSEDED" ? "Replaced" : "Cancelled"}
                             </span>
                           )}
                         </td>
@@ -831,7 +832,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                               onClick={() => handleUpdateBillStatus(b._id, "paid")}
                               className="text-[10px] bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/20 dark:hover:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 font-bold px-2 py-1 rounded-lg border border-emerald-200/50 transition cursor-pointer"
                             >
-                              {updatingBillId === b._id ? "..." : "Settle"}
+                              {updatingBillId === b._id ? "..." : "Mark Paid"}
                             </button>
                           ) : (
                             <button
@@ -839,7 +840,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                               onClick={() => handleUpdateBillStatus(b._id, "pending")}
                               className="text-[10px] bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/20 dark:hover:bg-amber-950/40 text-amber-600 dark:text-amber-400 font-bold px-2 py-1 rounded-lg border border-amber-200/50 transition cursor-pointer"
                             >
-                              {updatingBillId === b._id ? "..." : "Reset"}
+                              {updatingBillId === b._id ? "..." : "Mark Unpaid"}
                             </button>
                           ))}
                         </td>
@@ -858,19 +859,19 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
             <div className="flex items-center justify-between gap-4 mb-4">
               <h3 className="font-bold text-base flex items-center gap-2">
                 <DollarSign className="h-5 w-5 text-emerald-600" />
-                <span>Recorded Payment History</span>
+                <span>Payments Received</span>
               </h3>
               <Link
                 href={`/owner/payments?customerId=${id}`}
                 className="inline-flex items-center gap-1.5 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold px-3 py-1.5 rounded-lg transition"
               >
                 <PlusCircle className="h-3.5 w-3.5" />
-                <span>Log Payment</span>
+                <span>Add Payment</span>
               </Link>
             </div>
 
             {payments.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-6 text-center">No payment entries found for this customer.</p>
+              <p className="text-xs text-muted-foreground py-6 text-center">No payments yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
@@ -891,7 +892,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                         <td className="py-3.5 text-xs text-muted-foreground">
                           {p.paymentType === "ADVANCE" ? (
                             <div className="space-y-1">
-                              <span className="text-indigo-600 font-bold block">💰 Advance Credit</span>
+                              <span className="text-indigo-600 font-bold block">💰 Advance</span>
                               {p.allocations && p.allocations.length > 0 ? (
                                 <div className="space-y-0.5 text-[10px] text-muted-foreground font-semibold">
                                   {p.allocations.map((alloc, idx) => (
@@ -929,11 +930,11 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
             <div className="lg:col-span-7 bg-card border border-border p-6 rounded-2xl shadow-sm">
               <h3 className="font-bold text-base mb-4 flex items-center gap-2">
                 <CalendarDays className="h-5 w-5 text-amber-500" />
-                <span>Marked Holidays / Leaves</span>
+                <span>Customer Holidays</span>
               </h3>
               
               {holidays.length === 0 ? (
-                <p className="text-xs text-muted-foreground py-6 text-center">No individual leaves registered yet.</p>
+                <p className="text-xs text-muted-foreground py-6 text-center">No holidays added yet.</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
@@ -961,9 +962,9 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
             {/* Book Holiday Form */}
             <div className="lg:col-span-5 bg-card border border-border p-6 rounded-2xl shadow-sm flex flex-col justify-between">
               <div>
-                <h4 className="font-bold text-sm mb-1">Book Customer Leave</h4>
+                <h4 className="font-bold text-sm mb-1">Add Customer Holiday</h4>
                 <p className="text-[11px] text-muted-foreground leading-normal mb-4">
-                  Register a leave period. Basic meals inside this date range will automatically be excluded from invoice calculations.
+                  Choose the days this customer will be away. Regular tiffins will not be charged for these days.
                 </p>
 
                 <form onSubmit={handleAddHoliday} className="space-y-3">
@@ -981,7 +982,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                   </div>
                   <div>
                     <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">
-                      End Date (Inclusive)
+                      Last Date
                     </label>
                     <input
                       type="date"
@@ -1011,7 +1012,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                     className="w-full bg-primary hover:bg-primary/95 text-white font-semibold text-xs py-2 rounded-lg hover-lift shadow transition flex items-center justify-center gap-1.5 mt-2 cursor-pointer"
                   >
                     {addingHoliday ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-                    <span>Book Leave</span>
+                    <span>Save Holiday</span>
                   </button>
                 </form>
               </div>

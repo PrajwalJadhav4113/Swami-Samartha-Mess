@@ -47,7 +47,7 @@ export default function CustomerMealsCalendar() {
       const lastDay = new Date(year, month + 1, 0).toISOString().split("T")[0];
 
       const res = await fetch(`/api/customer/meals?startDate=${firstDay}&endDate=${lastDay}`);
-      if (!res.ok) throw new Error("Could not retrieve calendar logs");
+      if (!res.ok) throw new Error("Could not load calendar");
       const data = await res.json();
       
       setMeals(data.mealRecords);
@@ -135,9 +135,9 @@ export default function CustomerMealsCalendar() {
       {/* Title block */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Meals Calendar</h2>
+          <h2 className="text-2xl font-bold tracking-tight">Tiffin Calendar</h2>
           <p className="text-sm text-muted-foreground">
-            Track daily tiffin consumption records and holidays logged for you.
+            Check your daily tiffins and holidays.
           </p>
         </div>
 
@@ -193,7 +193,7 @@ export default function CustomerMealsCalendar() {
         {loading ? (
           <div className="flex flex-col items-center justify-center py-24 gap-3">
             <Loader2 className="h-8 w-8 text-primary animate-spin" />
-            <p className="text-sm text-muted-foreground">Compiling calendar grid...</p>
+            <p className="text-sm text-muted-foreground">Loading calendar...</p>
           </div>
         ) : (
           <div className="space-y-2">

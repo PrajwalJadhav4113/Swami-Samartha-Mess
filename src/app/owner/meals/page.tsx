@@ -68,7 +68,7 @@ export default function DailyMealsEntry() {
     setLoading(true);
     try {
       const res = await fetch(`/api/owner/meals?date=${targetDate}`);
-      if (!res.ok) throw new Error("Could not fetch daily sheet");
+      if (!res.ok) throw new Error("Could not load daily entries");
       const data = await res.json();
       setRecords(data);
       setSaveStatus("saved");
@@ -104,12 +104,12 @@ export default function DailyMealsEntry() {
         }),
       });
 
-      if (!res.ok) throw new Error("Failed to write sheets to DB");
+      if (!res.ok) throw new Error("Could not save tiffin entries");
       setSaveStatus("saved");
     } catch (err: any) {
       console.error("Autosave Error:", err);
       setSaveStatus("error");
-      error("Autosave failed. Click the Save All button to retry.");
+      error("Could not save. Tap Save Now to try again.");
     }
   };
 
@@ -207,7 +207,7 @@ export default function DailyMealsEntry() {
       clearTimeout(autosaveTimeoutRef.current);
     }
     saveMealsToServer(records).then((res) => {
-      success("Daily entry saved successfully!", "Database Synced");
+      success("Tiffin entries saved", "Saved");
     });
   };
 
@@ -229,9 +229,9 @@ export default function DailyMealsEntry() {
       {/* Title Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Daily Meal Entry</h2>
+          <h2 className="text-2xl font-bold tracking-tight">Daily Tiffin Entry</h2>
           <p className="text-sm text-muted-foreground">
-            Fast worksheet scheduler. Record daily lunch/dinner choices and extra items in bulk.
+            Choose the date and enter lunch, dinner and extras. Entries are saved automatically.
           </p>
         </div>
 
@@ -248,19 +248,19 @@ export default function DailyMealsEntry() {
             {saveStatus === "saving" && (
               <>
                 <Loader2 className="h-4 w-4 text-primary animate-spin" />
-                <span className="text-primary">Autosaving...</span>
+                <span className="text-primary">Saving...</span>
               </>
             )}
             {saveStatus === "unsaved" && (
               <>
                 <RefreshCw className="h-4 w-4 text-amber-500 animate-spin" />
-                <span className="text-amber-600">Pending Changes</span>
+                <span className="text-amber-600">Not Saved Yet</span>
               </>
             )}
             {saveStatus === "error" && (
               <>
                 <AlertCircle className="h-4 w-4 text-rose-500 animate-bounce" />
-                <span className="text-rose-600">Save Error</span>
+                <span className="text-rose-600">Could Not Save</span>
               </>
             )}
           </div>
@@ -270,7 +270,7 @@ export default function DailyMealsEntry() {
             className="inline-flex items-center gap-1.5 bg-primary hover:bg-primary/95 text-white font-semibold text-xs px-3 py-1.5 rounded-lg hover-lift shadow transition cursor-pointer"
           >
             <Save className="h-4 w-4" />
-            <span>Force Sync</span>
+            <span>Save Now</span>
           </button>
         </div>
       </div>
@@ -297,7 +297,7 @@ export default function DailyMealsEntry() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search active customer list..."
+            placeholder="Search by customer name..."
             className="w-full pl-9 pr-4 py-2.5 bg-card border border-border rounded-xl focus:border-primary/20 focus:outline-none transition text-sm font-medium"
           />
         </div>
@@ -311,9 +311,9 @@ export default function DailyMealsEntry() {
             onChange={(e) => setMealFilter(e.target.value as any)}
             className="w-full pl-8.5 pr-8 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold focus:outline-none focus:border-primary/20 appearance-none cursor-pointer"
           >
-            <option value="all">All Meals</option>
-            <option value="remaining">Remaining Meals</option>
-            <option value="done">Done Meals</option>
+            <option value="all">All Tiffins</option>
+            <option value="remaining">Pending Entries</option>
+            <option value="done">Completed Entries</option>
           </select>
         </div>
       </div>
@@ -322,14 +322,14 @@ export default function DailyMealsEntry() {
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 gap-3">
           <Loader2 className="h-8 w-8 text-primary animate-spin" />
-          <p className="text-sm text-muted-foreground">Fetching daily tiffin worksheet...</p>
+          <p className="text-sm text-muted-foreground">Loading tiffin entries...</p>
         </div>
       ) : filteredRecords.length === 0 ? (
         <div className="bg-card border border-border p-12 text-center rounded-2xl">
           <AlertCircle className="h-10 w-10 text-muted-foreground/60 mx-auto mb-3" />
           <h4 className="font-bold text-sm">No Active Customers Found</h4>
           <p className="text-xs text-muted-foreground max-w-xs mx-auto mt-1">
-            Ensure you have registered active customers in the database before logging meals.
+            Add a customer or mark a customer active to start.
           </p>
         </div>
       ) : (
@@ -341,10 +341,10 @@ export default function DailyMealsEntry() {
                 <thead>
                   <tr className="border-b border-border bg-muted/30 text-muted-foreground text-xs font-bold uppercase">
                     <th className="px-6 py-4 w-1/4">Customer Name</th>
-                    <th className="px-6 py-4 text-center">Morning Meal (Lunch)</th>
-                    <th className="px-6 py-4 text-center">Night Meal (Dinner)</th>
-                    <th className="px-6 py-4">Extras & Custom Items</th>
-                    <th className="px-6 py-4">Row Notes</th>
+                    <th className="px-6 py-4 text-center">Lunch</th>
+                    <th className="px-6 py-4 text-center">Dinner</th>
+                    <th className="px-6 py-4">Extra Items</th>
+                    <th className="px-6 py-4">Notes</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border font-medium">
@@ -368,7 +368,7 @@ export default function DailyMealsEntry() {
                           )}
                         </div>
                         <Link href={`/owner/customers/${rec.customerId}`} className="text-[10px] text-primary hover:underline font-semibold uppercase mt-1.5 block">
-                          Profile Details
+                          Customer Details
                         </Link>
                       </td>
 
@@ -459,11 +459,11 @@ export default function DailyMealsEntry() {
                                 />
                                 <div className="absolute left-0 mt-2 z-20 w-56 bg-card border border-border shadow-xl rounded-xl p-2 max-h-52 overflow-y-auto animate-in fade-in duration-150">
                                   <span className="text-[10px] text-muted-foreground font-bold uppercase block px-2.5 py-1">
-                                    Select Extra Menu
+                                    Choose Extra Item
                                   </span>
                                   {menuItems.length === 0 ? (
                                     <span className="text-xs text-muted-foreground block px-2.5 py-2">
-                                      No active extras configured
+                                      Add extra items in Menu & Rates first
                                     </span>
                                   ) : (
                                     menuItems.map((item) => (
@@ -527,14 +527,14 @@ export default function DailyMealsEntry() {
                       )}
                     </div>
                     <Link href={`/owner/customers/${rec.customerId}`} className="text-[10px] text-primary hover:underline font-semibold uppercase mt-0.5 block">
-                      Profile Details
+                      Customer Details
                     </Link>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <span className="text-[10px] text-muted-foreground font-bold uppercase block mb-1">Lunch (Morning)</span>
+                    <span className="text-[10px] text-muted-foreground font-bold uppercase block mb-1">Lunch</span>
                     <div className="grid grid-cols-3 p-1 bg-muted/40 rounded-xl border border-border/60 gap-1">
                       {(["none", "half", "full"] as const).map((opt) => (
                         <button
@@ -557,7 +557,7 @@ export default function DailyMealsEntry() {
                   </div>
 
                   <div>
-                    <span className="text-[10px] text-muted-foreground font-bold uppercase block mb-1">Dinner (Night)</span>
+                    <span className="text-[10px] text-muted-foreground font-bold uppercase block mb-1">Dinner</span>
                     <div className="grid grid-cols-3 p-1 bg-muted/40 rounded-xl border border-border/60 gap-1">
                       {(["none", "half", "full"] as const).map((opt) => (
                         <button

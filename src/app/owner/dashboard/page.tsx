@@ -93,14 +93,14 @@ export default function OwnerDashboard() {
       try {
         const res = await fetch("/api/owner/dashboard");
         if (!res.ok) {
-          throw new Error("Failed to load dashboard metrics");
+          throw new Error("Could not load today’s details");
         }
         const data = await res.json();
         setStats(data.stats);
         setPendingBills(data.pendingBills || []);
         setCharts(data.charts);
       } catch (err: any) {
-        error(err.message || "Could not retrieve dashboard statistics");
+        error(err.message || "Could not load today’s details");
       } finally {
         setLoading(false);
       }
@@ -112,7 +112,7 @@ export default function OwnerDashboard() {
     return (
       <div className="flex flex-col items-center justify-center py-16 gap-3">
         <Loader2 className="h-8 w-8 text-primary animate-spin" />
-        <p className="text-sm text-muted-foreground">Aggregating visual stats...</p>
+        <p className="text-sm text-muted-foreground">Loading today’s details...</p>
       </div>
     );
   }
@@ -130,9 +130,9 @@ export default function OwnerDashboard() {
     <div className="space-y-8 animate-in fade-in duration-300">
       {/* Page Title Header */}
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold tracking-tight">Welcome Back, Mess Admin</h2>
+        <h2 className="text-2xl font-bold tracking-tight">Namaste!</h2>
         <p className="text-sm text-muted-foreground">
-          Here is a detailed breakdown of your Swami Samartha Mess performance today.
+          Here is today’s mess hisaab.
         </p>
       </div>
 
@@ -158,7 +158,7 @@ export default function OwnerDashboard() {
             <Utensils className="h-5 w-5" />
           </div>
           <div>
-            <span className="text-xs text-muted-foreground font-semibold block">Today's Meal entries</span>
+            <span className="text-xs text-muted-foreground font-semibold block">Today's Tiffin Entries</span>
             <div className="flex items-baseline gap-2 mt-0.5">
               <span className="text-2xl font-bold">{stats?.todayMeals}</span>
               <span className="text-[10px] text-muted-foreground font-semibold uppercase">
@@ -174,7 +174,7 @@ export default function OwnerDashboard() {
               <Sun className="h-5 w-5" />
             </div>
             <div className="flex-grow">
-              <span className="text-xs text-muted-foreground font-semibold block">Remaining Lunch</span>
+              <span className="text-xs text-muted-foreground font-semibold block">Lunch Pending</span>
               <div className="flex items-baseline gap-2 mt-0.5">
                 <span className="text-2xl font-bold text-amber-600">{stats?.remainingMorning}</span>
                 {stats?.remainingMorningCustomers && stats.remainingMorningCustomers.length > 0 && (
@@ -206,7 +206,7 @@ export default function OwnerDashboard() {
               <Moon className="h-5 w-5" />
             </div>
             <div className="flex-grow">
-              <span className="text-xs text-muted-foreground font-semibold block">Remaining Dinner</span>
+              <span className="text-xs text-muted-foreground font-semibold block">Dinner Pending</span>
               <div className="flex items-baseline gap-2 mt-0.5">
                 <span className="text-2xl font-bold text-indigo-600">{stats?.remainingNight}</span>
                 {stats?.remainingNightCustomers && stats.remainingNightCustomers.length > 0 && (
@@ -269,7 +269,7 @@ export default function OwnerDashboard() {
             <AlertCircle className="h-5 w-5" />
           </div>
           <div>
-            <span className="text-xs text-muted-foreground font-semibold block">Outstanding Amount</span>
+            <span className="text-xs text-muted-foreground font-semibold block">Amount Due (Baki)</span>
             <div className="flex items-baseline gap-2 mt-0.5">
               <span className="text-2xl font-bold text-rose-600">{formatINR(stats?.outstandingAmount || 0)}</span>
             </div>
@@ -281,11 +281,11 @@ export default function OwnerDashboard() {
             <CircleDollarSign className="h-5 w-5" />
           </div>
           <div>
-            <span className="text-xs text-muted-foreground font-semibold block">Monthly Revenue</span>
+            <span className="text-xs text-muted-foreground font-semibold block">Billed This Month</span>
             <div className="flex items-baseline gap-2 mt-0.5">
               <span className="text-2xl font-bold text-emerald-600">{formatINR(stats?.monthlyRevenue || 0)}</span>
               <span className="text-[10px] text-muted-foreground font-semibold uppercase">
-                {formatINR(stats?.weeklyRevenue || 0)} wk
+                {formatINR(stats?.weeklyRevenue || 0)} this week
               </span>
             </div>
           </div>
@@ -298,18 +298,18 @@ export default function OwnerDashboard() {
           <div>
             <h3 className="font-bold text-base flex items-center gap-2">
               <Receipt className="h-5 w-5 text-amber-500" />
-              <span>📋 Pending Bills & Receivables</span>
+              <span>📋 Pending Bills</span>
             </h3>
-            <p className="text-xs text-muted-foreground">Unpaid and partially paid invoices</p>
+            <p className="text-xs text-muted-foreground">Customers who still have to pay</p>
           </div>
           <div className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/40 px-3.5 py-1.5 rounded-xl flex items-center gap-2 self-start sm:self-auto">
-            <span className="text-[11px] font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider">Total Outstanding:</span>
+            <span className="text-[11px] font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider">Total Baki:</span>
             <span className="text-sm font-black text-rose-600 dark:text-rose-400">{formatINR(stats?.outstandingAmount || 0)}</span>
           </div>
         </div>
 
         {pendingBills.length === 0 ? (
-          <p className="text-xs text-muted-foreground py-6 text-center">No pending or partially paid invoices found. All clear!</p>
+          <p className="text-xs text-muted-foreground py-6 text-center">All bills are paid.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs whitespace-nowrap">
@@ -317,7 +317,7 @@ export default function OwnerDashboard() {
                 <tr className="border-b border-border bg-muted/40 text-muted-foreground font-bold uppercase text-[10px]">
                   <th className="px-4 py-3">Customer</th>
                   <th className="px-4 py-3">Bill Number</th>
-                  <th className="px-4 py-3">Billing Period</th>
+                  <th className="px-4 py-3">Bill Dates</th>
                   <th className="px-4 py-3 text-right">Total Amount</th>
                   <th className="px-4 py-3 text-right">Paid Amount</th>
                   <th className="px-4 py-3 text-right">Amount Due</th>
@@ -360,7 +360,7 @@ export default function OwnerDashboard() {
 
       {/* Quick Action Cards Grid */}
       <div>
-        <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-4">Quick Tasks</h3>
+        <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-4">Daily Work</h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <Link
             href="/owner/customers?action=add"
@@ -374,21 +374,21 @@ export default function OwnerDashboard() {
             className="p-4 bg-card border border-border rounded-xl shadow-sm hover:border-primary/40 hover-lift text-center flex flex-col items-center gap-2 group"
           >
             <Utensils className="h-5 w-5 text-violet-500" />
-            <span className="font-semibold text-xs">Record Meals</span>
+            <span className="font-semibold text-xs">Enter Tiffins</span>
           </Link>
           <Link
             href="/owner/billing"
             className="p-4 bg-card border border-border rounded-xl shadow-sm hover:border-primary/40 hover-lift text-center flex flex-col items-center gap-2 group"
           >
             <Receipt className="h-5 w-5 text-emerald-500" />
-            <span className="font-semibold text-xs">Generate Invoices</span>
+            <span className="font-semibold text-xs">Make Bills</span>
           </Link>
           <Link
             href="/owner/payments"
             className="p-4 bg-card border border-border rounded-xl shadow-sm hover:border-primary/40 hover-lift text-center flex flex-col items-center gap-2 group"
           >
             <PiggyBank className="h-5 w-5 text-amber-500" />
-            <span className="font-semibold text-xs">Record Payment</span>
+            <span className="font-semibold text-xs">Add Payment</span>
           </Link>
         </div>
       </div>
@@ -399,8 +399,8 @@ export default function OwnerDashboard() {
           {/* Revenue Trend Area Chart */}
           <div className="lg:col-span-8 bg-card border border-border p-6 rounded-2xl shadow-sm flex flex-col gap-4">
             <div>
-              <h4 className="font-bold text-sm">Monthly Revenue Trend</h4>
-              <span className="text-xs text-muted-foreground">Generated invoices totals over the last 6 months</span>
+              <h4 className="font-bold text-sm">Monthly Bill Totals</h4>
+              <span className="text-xs text-muted-foreground">Bills for the last 6 months</span>
             </div>
             <div className="h-80 w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -430,8 +430,8 @@ export default function OwnerDashboard() {
           {/* Payment Status Pie Chart */}
           <div className="lg:col-span-4 bg-card border border-border p-6 rounded-2xl shadow-sm flex flex-col justify-between gap-4">
             <div>
-              <h4 className="font-bold text-sm">Invoice Payment Status</h4>
-              <span className="text-xs text-muted-foreground">Distribution of billing payments</span>
+              <h4 className="font-bold text-sm">Bill Payments</h4>
+              <span className="text-xs text-muted-foreground">Paid, part-paid and unpaid bills</span>
             </div>
             <div className="h-60 w-full flex items-center justify-center">
               <ResponsiveContainer width="100%" height="100%">
@@ -469,8 +469,8 @@ export default function OwnerDashboard() {
           {/* Meals Served Bar Chart */}
           <div className="lg:col-span-6 bg-card border border-border p-6 rounded-2xl shadow-sm flex flex-col gap-4">
             <div>
-              <h4 className="font-bold text-sm">Meals Served (Last 7 Days)</h4>
-              <span className="text-xs text-muted-foreground">Tiffins consumed daily</span>
+              <h4 className="font-bold text-sm">Tiffins Served (Last 7 Days)</h4>
+              <span className="text-xs text-muted-foreground">Tiffins per day</span>
             </div>
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -494,8 +494,8 @@ export default function OwnerDashboard() {
           {/* Customer growth Line Chart */}
           <div className="lg:col-span-6 bg-card border border-border p-6 rounded-2xl shadow-sm flex flex-col gap-4">
             <div>
-              <h4 className="font-bold text-sm">Customer Growth Trend</h4>
-              <span className="text-xs text-muted-foreground">Cumulative client directory size</span>
+              <h4 className="font-bold text-sm">Customer Count</h4>
+              <span className="text-xs text-muted-foreground">Total customers each month</span>
             </div>
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">

@@ -130,7 +130,7 @@ export async function POST(request: Request) {
     const submitted = new Set(records.map(record => String(record.customerId)));
     if (billedExtras.some(item => submitted.has(String(item.customerId)) &&
       (billedQty.get(item.customerId + "/" + item.menuItemId) ?? 0) > 0)) {
-      return NextResponse.json({ error: "An invoiced extra cannot be removed here. Review the existing bill first." }, { status: 409 });
+      return NextResponse.json({ error: "This extra item is already on a bill. Open the bill to make changes." }, { status: 409 });
     }
 
     // Process each customer record

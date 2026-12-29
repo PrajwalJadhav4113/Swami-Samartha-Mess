@@ -25,9 +25,17 @@ const DEFAULT_MENU_ITEMS = [
   { name: "Sweet", category: "Extra", price: 30, specialPrice: 25, isActive: true },
 ];
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     await connectToDatabase();
+
+    if (new URL(request.url).searchParams.get("view") === "rates") {
+      const rates = await MenuItem.find({ isActive: true })
+        .select("name category price -_id")
+        .sort({ name: 1 })
+        .lean();
+      return NextResponse.json(rates);
+    }
 
     let items = await MenuItem.find().sort({ category: 1, name: 1 });
     if (items.length === 0) {

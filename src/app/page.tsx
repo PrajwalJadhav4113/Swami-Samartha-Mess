@@ -2,10 +2,39 @@
 
 import Link from "next/link";
 import { useTheme } from "@/components/ui/ThemeProvider";
-import { UtensilsCrossed, ShieldAlert, Award, Calendar, CreditCard, ChevronRight, Moon, Sun, ArrowRight, Star } from "lucide-react";
+import { UtensilsCrossed, Phone, MapPin, Award, Calendar, CreditCard, ChevronRight, Moon, Sun, ArrowRight, ArrowDown } from "lucide-react";
+import useSWR from "swr";
+import { MessLogo } from "@/components/MessLogo";
+import { useBusinessSettings } from "@/lib/useBusinessSettings";
+
+type Rate = { name: string; category: string; price: number };
+
+function RateList({ items }: { items: Rate[] }) {
+  return (
+    <dl className="divide-y divide-border">
+      {items.map(({ name, price }) => (
+        <div key={name} className="flex items-baseline justify-between gap-4 py-3">
+          <dt className="break-words font-medium">{name}</dt>
+          <dd className="font-bold tabular-nums">₹{price.toLocaleString("en-IN")}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export default function LandingPage() {
   const { theme, toggleTheme } = useTheme();
+  const { data: mess, isLoading: loadingMess } = useBusinessSettings(true);
+  const { data: rates = [], isLoading, error, mutate } = useSWR<Rate[]>("/api/owner/menu?view=rates", async (url: string) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Could not load rates");
+    return response.json();
+  });
+  const tiffins = rates.filter(item => item.category === "Tiffin");
+  const extras = rates.filter(item => item.category !== "Tiffin");
+  const startingRate = tiffins.length ? Math.min(...tiffins.map(item => item.price)) : null;
+  const phone = mess?.contactNumber?.replace(/[^+\d]/g, "");
+  const name = mess?.messName || "Tiffin & Mess";
 
   return (
     <div className="relative min-h-screen overflow-hidden flex flex-col justify-between bg-background text-foreground transition-colors duration-300">
@@ -16,21 +45,13 @@ export default function LandingPage() {
       {/* Header / Navbar */}
       <header className="sticky top-0 z-40 w-full bg-background/70 backdrop-blur-md border-b border-border transition-colors duration-300">
         <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-primary flex items-center justify-center text-white font-extrabold shadow-lg shadow-primary/20 text-lg">
-              SS
-            </div>
-            <div>
-              <span className="font-extrabold text-xl tracking-tight leading-tight block">Swami Samartha</span>
-              <span className="text-[10px] text-muted-foreground block font-bold uppercase tracking-widest mt-0.5">Tiffin & Mess Services</span>
-            </div>
-          </div>
+          <MessLogo mess={mess} className="h-16 w-48 max-w-[65%] text-xl" />
 
           <div className="flex items-center gap-4">
             <button
               onClick={toggleTheme}
               className="p-2.5 rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted transition duration-200 cursor-pointer"
-              aria-label="Toggle Theme"
+              aria-label="Switch light or dark mode"
             >
               {theme === "light" ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
             </button>
@@ -45,15 +66,15 @@ export default function LandingPage() {
           <div className="lg:col-span-6 flex flex-col items-start gap-8">
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 text-primary text-xs font-bold border border-primary/20 animate-fade-in">
               <Award className="h-4 w-4" />
-              <span>Smartest Mess Management System</span>
+              <span>Daily Tiffin & Bills</span>
             </div>
             
             <div className="space-y-4">
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.08] text-balance">
-                Manage your <span className="bg-gradient-to-r from-primary to-amber-500 bg-clip-text text-transparent">Mess Ledger</span> seamlessly.
+                Keep your <span className="bg-gradient-to-r from-primary to-amber-500 bg-clip-text text-transparent">Mess Hisaab</span> in one place.
               </h1>
               <p className="text-lg text-muted-foreground font-medium leading-relaxed max-w-xl">
-                No subscription templates here. Only pay for the meals actually consumed. Automate daily listings, holiday settings, dynamic invoice calculations, and payment tracking.
+                Enter lunch, dinner and extra items each day. Mark holidays, make bills and check who has paid.
               </p>
             </div>
 
@@ -63,7 +84,7 @@ export default function LandingPage() {
                 href="/login?role=owner"
                 className="group inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary/95 text-white font-bold px-8 py-4 rounded-2xl hover-lift shadow-lg shadow-primary/20 transition-all duration-200"
               >
-                <span>Owner Portal</span>
+                <span>Owner Login</span>
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Link>
               <Link
@@ -75,24 +96,9 @@ export default function LandingPage() {
               </Link>
             </div>
 
-            {/* Trust Badges */}
-            <div className="flex items-center gap-6 border-t border-border/60 pt-8 w-full">
-              <div className="flex -space-x-2">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-8 w-8 rounded-full border-2 border-background bg-muted flex items-center justify-center text-[10px] font-bold text-muted-foreground">
-                    U{i}
-                  </div>
-                ))}
-              </div>
-              <div>
-                <div className="flex items-center gap-1 text-amber-500">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="h-4.5 w-4.5 fill-current" />
-                  ))}
-                </div>
-                <span className="text-xs font-bold text-muted-foreground block mt-1">Trusted by 100+ local Pune mess users</span>
-              </div>
-            </div>
+            <a href="#mess-details" className="inline-flex items-center gap-2 font-semibold hover:underline underline-offset-4">
+              See rates and contact details <ArrowDown className="size-4 text-primary" />
+            </a>
           </div>
 
           {/* Hero Right Visual Column */}
@@ -117,28 +123,23 @@ export default function LandingPage() {
                   <span>Fresh Home Food</span>
                 </span>
                 
-                <span className="absolute top-4 right-4 text-xs font-extrabold px-3 py-1.5 rounded-xl bg-emerald-500 text-white shadow flex items-center gap-1">
-                  <span>● Active</span>
-                </span>
               </div>
 
-              {/* Summary Card Info */}
               <div className="space-y-4 px-2">
-                <div className="flex justify-between items-end">
-                  <div>
-                    <h3 className="font-extrabold text-lg text-foreground">Swami Samartha Mess</h3>
-                    <span className="text-xs text-muted-foreground font-semibold">Gourmand Dining, Pune</span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[10px] text-muted-foreground block font-bold uppercase tracking-wider">Starting from</span>
-                    <span className="text-xl font-black text-primary">₹70 / meal</span>
-                  </div>
+                <div className="flex justify-between gap-4 items-center">
+                  <h3 className="font-extrabold text-lg text-foreground">{name}</h3>
+                  {startingRate !== null && (
+                    <div className="text-right shrink-0">
+                      <span className="text-[10px] text-muted-foreground block font-bold uppercase tracking-wider">Tiffins from</span>
+                      <span className="text-xl font-black text-primary">₹{startingRate.toLocaleString("en-IN")}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex justify-between items-center border-t border-border pt-4 text-xs text-muted-foreground font-semibold">
                   <span className="flex items-center gap-1.5">
                     <Calendar className="h-4 w-4 text-primary" />
-                    <span>Cycle: Flexible / Daily</span>
+                    <span>Daily tiffin entry</span>
                   </span>
                   <span className="flex items-center gap-1.5">
                     <CreditCard className="h-4 w-4 text-primary" />
@@ -151,51 +152,61 @@ export default function LandingPage() {
         </div>
       </main>
 
-      {/* Features Grid Section */}
-      <section className="bg-muted/30 border-t border-border/80 py-24 px-6 transition-colors duration-300">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-16 space-y-3">
-            <h2 className="text-3xl font-black tracking-tight sm:text-4xl">Built to Automate Mess Workflows</h2>
-            <p className="text-muted-foreground font-semibold text-sm">Everything you need to run your local mess and tiffin services efficiently.</p>
+      <section id="mess-details" className="relative scroll-mt-20 border-t border-border bg-muted/30 px-6 py-14 sm:py-20">
+        <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[2fr_3fr] lg:gap-16">
+          <div>
+            <h2 className="text-3xl font-black tracking-tight">Contact Us</h2>
+            <p className="mt-2 text-lg font-semibold text-muted-foreground">{name}</p>
+            <div className="mt-7 flex gap-4">
+              <Phone className="mt-1 size-5 shrink-0 text-primary" />
+              <div>
+                <h3 className="text-sm font-semibold text-muted-foreground">Phone Number</h3>
+                {phone ? (
+                  <a className="mt-1 block text-xl font-bold hover:underline" href={`tel:${phone}`}>
+                    {mess?.contactNumber.replace(/^(\d{5})(\d{5})$/, "$1 $2")}
+                  </a>
+                ) : <p>{loadingMess ? "Loading…" : "Phone number unavailable"}</p>}
+              </div>
+            </div>
+            <div className="mt-6 flex gap-4">
+              <MapPin className="mt-1 size-5 shrink-0 text-primary" />
+              <div>
+                <h3 className="text-sm font-semibold text-muted-foreground">Mess Address</h3>
+                <address className="mt-1 whitespace-pre-line break-words text-lg font-semibold not-italic">
+                  {mess?.address || (loadingMess ? "Loading…" : "Address unavailable")}
+                </address>
+                {mess?.address && (
+                  <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mess.address)}`}
+                    target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm font-bold hover:underline">
+                    Open in Google Maps <ArrowRight className="size-4 text-primary" />
+                  </a>
+                )}
+              </div>
+            </div>
           </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="bg-card border border-border p-8 rounded-3xl shadow-sm hover-lift hover:border-primary/20 transition-all duration-300">
-              <div className="h-14 w-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-6 shadow-inner">
-                <Calendar className="h-7 w-7" />
+          <div className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
+            <h2 className="text-2xl font-extrabold tracking-tight">Mess Rates</h2>
+            {isLoading ? <p className="mt-4">Loading rates…</p> : error ? (
+              <p className="mt-4">Could not load rates. <button className="underline" onClick={() => mutate()}>Try again</button></p>
+            ) : rates.length === 0 ? <p className="mt-4">Please contact the mess for rates.</p> : (
+              <div className={`mt-5 grid gap-6 ${tiffins.length && extras.length ? "sm:grid-cols-2 sm:gap-10" : ""}`}>
+                {tiffins.length > 0 && <div>
+                  <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Tiffins</h3>
+                  <RateList items={tiffins} />
+                </div>}
+                {extras.length > 0 && <div>
+                  <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Extra Items</h3>
+                  <RateList items={extras} />
+                </div>}
               </div>
-              <h3 className="font-extrabold text-xl mb-3">Fast Daily Recorder</h3>
-              <p className="text-sm text-muted-foreground leading-relaxed font-medium">
-                Log daily tiffin counts and additional item list (Chapati, Bhaji, Varan-Bhat, Curd) for all customers inside a fast, grid-based interface with auto-save.
-              </p>
-            </div>
-            
-            <div className="bg-card border border-border p-8 rounded-3xl shadow-sm hover-lift hover:border-primary/20 transition-all duration-300">
-              <div className="h-14 w-14 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-6 shadow-inner">
-                <CreditCard className="h-7 w-7" />
-              </div>
-              <h3 className="font-extrabold text-xl mb-3">Dynamic Billing Engine</h3>
-              <p className="text-sm text-muted-foreground leading-relaxed font-medium">
-                Calculates charges automatically based on actual meals consumed. Automatically skips days marked as holidays from billing cycle balances.
-              </p>
-            </div>
-            
-            <div className="bg-card border border-border p-8 rounded-3xl shadow-sm hover-lift hover:border-primary/20 transition-all duration-300">
-              <div className="h-14 w-14 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-6 shadow-inner">
-                <ShieldAlert className="h-7 w-7" />
-              </div>
-              <h3 className="font-extrabold text-xl mb-3">Detailed Reports & Invoice PDFs</h3>
-              <p className="text-sm text-muted-foreground leading-relaxed font-medium">
-                Print or download detailed PDF invoices showing daily consumed logs. View monthly sales graphs and collections in clean dashboards.
-              </p>
-            </div>
+            )}
           </div>
         </div>
       </section>
 
       {/* Footer */}
       <footer className="border-t border-border py-8 text-center text-xs text-muted-foreground bg-background transition-colors duration-300">
-        <p className="font-medium">&copy; {new Date().getFullYear()} Swami Samartha Tiffin & Mess Services. All rights reserved.</p>
+        <p className="font-medium">&copy; {new Date().getFullYear()} {name}</p>
       </footer>
     </div>
   );

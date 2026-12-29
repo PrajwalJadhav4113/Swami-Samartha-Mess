@@ -4,6 +4,8 @@ import React, { useState, useEffect, ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "@/components/ui/ThemeProvider";
+import { useBusinessSettings } from "@/lib/useBusinessSettings";
+import { MessLogo } from "@/components/MessLogo";
 import { useToast } from "@/components/ui/Toast";
 import {
   LayoutDashboard,
@@ -31,13 +33,13 @@ interface SidebarItem {
 }
 
 const SIDEBAR_ITEMS: SidebarItem[] = [
-  { name: "Dashboard", href: "/owner/dashboard", icon: LayoutDashboard },
+  { name: "Home", href: "/owner/dashboard", icon: LayoutDashboard },
   { name: "Daily Entry", href: "/owner/meals", icon: Utensils },
   { name: "Customers", href: "/owner/customers", icon: Users },
-  { name: "Menu Master", href: "/owner/menu", icon: Menu },
+  { name: "Menu & Rates", href: "/owner/menu", icon: Menu },
   { name: "Holidays", href: "/owner/holidays", icon: CalendarDays },
-  { name: "Mess Closure", href: "/owner/mess-closure", icon: CalendarDays },
-  { name: "Billing Engine", href: "/owner/billing", icon: Receipt },
+  { name: "Close Mess", href: "/owner/mess-closure", icon: CalendarDays },
+  { name: "Bills", href: "/owner/billing", icon: Receipt },
   { name: "Payments", href: "/owner/payments", icon: CircleDollarSign },
   { name: "Reports", href: "/owner/reports", icon: BarChart3 },
   { name: "Settings", href: "/owner/settings", icon: Settings },
@@ -52,7 +54,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [ownerInfo, setOwnerInfo] = useState<{ name: string; username: string } | null>(null);
-  const [messName, setMessName] = useState("Swami Samartha Mess");
+  const { data: settings } = useBusinessSettings();
 
   // Fetch session and mess settings on mount
   useEffect(() => {
@@ -69,14 +71,6 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
 
         setOwnerInfo(authData.user);
 
-        // 2. Load settings for dynamic Mess Name
-        const settingsRes = await fetch("/api/owner/settings");
-        if (settingsRes.ok) {
-          const settingsData = await settingsRes.json();
-          if (settingsData && settingsData.messName) {
-            setMessName(settingsData.messName);
-          }
-        }
       } catch (err) {
         console.error("Owner Layout Init error:", err);
       } finally {
@@ -105,7 +99,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-background">
         <Loader2 className="h-10 w-10 text-primary animate-spin" />
-        <p className="text-sm font-medium text-muted-foreground">Verifying secure owner session...</p>
+        <p className="text-sm font-medium text-muted-foreground">Checking login...</p>
       </div>
     );
   }
@@ -129,16 +123,8 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
         <div>
           {/* Logo Brand Header */}
           <div className="h-16 px-6 border-b border-border flex items-center justify-between">
-            <Link href="/owner/dashboard" className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center text-white font-bold">
-                SS
-              </div>
-              <div className="overflow-hidden">
-                <span className="font-bold text-sm block leading-tight truncate">{messName}</span>
-                <span className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider block">
-                  Owner Dashboard
-                </span>
-              </div>
+            <Link href="/owner/dashboard" className="flex min-w-0 flex-1 justify-center" aria-label="Owner Home">
+              <MessLogo mess={settings} className="h-14 w-44 max-w-full" />
             </Link>
             <button
               onClick={() => setSidebarOpen(false)}
@@ -192,7 +178,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition cursor-pointer"
           >
             <LogOut className="h-4.5 w-4.5 flex-shrink-0" />
-            <span>Sign Out</span>
+            <span>Log Out</span>
           </button>
         </div>
       </aside>
@@ -205,12 +191,13 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
             <button
               onClick={() => setSidebarOpen(true)}
               className="p-2 rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted md:hidden"
-              aria-label="Open Sidebar"
+              aria-label="Open Menu"
             >
               <HamburgerMenu className="h-5 w-5" />
             </button>
-            <h1 className="font-bold text-base md:text-lg tracking-tight">
-              {SIDEBAR_ITEMS.find((item) => pathname.startsWith(item.href))?.name || "Management System"}
+            <MessLogo mess={settings} className="h-10 w-28 text-xs md:hidden" />
+            <h1 className="sr-only md:not-sr-only md:font-bold md:text-lg md:tracking-tight">
+              {SIDEBAR_ITEMS.find((item) => pathname.startsWith(item.href))?.name || "Mess Hisaab"}
             </h1>
           </div>
 
@@ -221,13 +208,13 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
                 href="/owner/meals"
                 className="px-3 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold transition"
               >
-                + Record Meals
+                + Enter Tiffins
               </Link>
               <Link
                 href="/owner/billing"
                 className="px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted text-xs font-semibold transition"
               >
-                Generate Bills
+                Make Bills
               </Link>
             </div>
 
@@ -235,7 +222,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
             <button
               onClick={toggleTheme}
               className="p-2 rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted transition"
-              aria-label="Toggle Theme"
+              aria-label="Switch light or dark mode"
             >
               {theme === "light" ? <Moon className="h-4.5 w-4.5" /> : <Sun className="h-4.5 w-4.5" />}
             </button>

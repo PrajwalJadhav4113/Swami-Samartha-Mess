@@ -3,7 +3,9 @@
 import React, { useState, useEffect, use } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
-import { ArrowLeft, Printer, Download, Loader2, CreditCard, QrCode } from "lucide-react";
+import { ArrowLeft, Printer, Download, Loader2 } from "lucide-react";
+import { UpiPaymentCard } from "../../UpiPaymentCard";
+import { useBusinessSettings } from "@/lib/useBusinessSettings";
 import Link from "next/link";
 import { InvoiceTotals } from "@/components/InvoiceTotals";
 import { formatBillingPeriod } from "@/lib/date-utils";
@@ -72,13 +74,6 @@ interface BillData {
   dailyRecords?: DailyRecord[];
 }
 
-interface BusinessSettings {
-  messName: string;
-  address: string;
-  contactNumber: string;
-  upiId?: string;
-  upiQrCode?: string;
-}
 
 export default function CustomerBillDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -86,31 +81,26 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
   const { error } = useToast();
 
   const [bill, setBill] = useState<BillData | null>(null);
-  const [settings, setSettings] = useState<BusinessSettings | null>(null);
+  const { data: settings, isLoading: loadingSettings } = useBusinessSettings();
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function loadBillAndSettings() {
+    async function loadBill() {
       setLoading(true);
       try {
         const billRes = await fetch(`/api/customer/bills/${id}`);
-        if (!billRes.ok) throw new Error("Invoice not found or unauthorized access");
+        if (!billRes.ok) throw new Error("Bill not found or unauthorized access");
         const found = await billRes.json();
         setBill(found);
 
-        const settingsRes = await fetch("/api/owner/settings");
-        if (settingsRes.ok) {
-          const settingsData = await settingsRes.json();
-          setSettings(settingsData);
-        }
       } catch (err: any) {
-        error(err.message || "Failed to load invoice details");
+        error(err.message || "Failed to load bill details");
         router.push("/customer/bills");
       } finally {
         setLoading(false);
       }
     }
-    loadBillAndSettings();
+    loadBill();
   }, [id, error, router]);
 
   const handlePrint = () => {
@@ -123,7 +113,7 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
     const doc = new jsPDF();
     const messTitle = settings?.messName || "Swami Samartha Mess";
     const messAddr = settings?.address || "123, Main Street, Pune, Maharashtra";
-    const messPhone = settings?.contactNumber || "+91 9876543210";
+    const messPhone = settings?.contactNumber;
 
     // Header Mess branding
     doc.setFontSize(20);
@@ -133,7 +123,7 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
     doc.text(messAddr, 14, 26);
-    doc.text(`Contact: ${messPhone}`, 14, 31);
+    if (messPhone) doc.text(`Contact: ${messPhone}`, 14, 31);
 
     // Divider Line
     doc.setDrawColor(200, 200, 200);
@@ -142,7 +132,7 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
     // Invoice Meta details
     doc.setFontSize(10);
     doc.setFont("helvetica", "bold");
-    doc.text(`INVOICE STATEMENT: ${bill.billNumber}`, 14, 45);
+    doc.text(`BILL NO.: ${bill.billNumber}`, 14, 45);
 
     doc.setFont("helvetica", "normal");
     doc.text(`Bill Date: ${new Date(bill.createdAt).toLocaleDateString()}`, 14, 51);
@@ -213,14 +203,14 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
     let currentY = finalY;
 
     // Previous Balance
-    doc.text("Previous Balance Due:", 120, currentY);
+    doc.text("Old Dues:", 120, currentY);
     doc.text(`Rs. ${bill.previousBalance}`, 196, currentY, { align: "right" });
     currentY += 6;
 
     // Subtotal
     const mealSub = bill.mealDetails.reduce((sum, m) => sum + m.amount, 0);
     const extSub = bill.extraItemsDetails.reduce((sum, e) => sum + e.amount, 0);
-    doc.text("Current Cycle Charges:", 120, currentY);
+    doc.text("New Charges:", 120, currentY);
     doc.text(`Rs. ${mealSub + extSub}`, 196, currentY, { align: "right" });
     currentY += 6;
 
@@ -231,7 +221,7 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
     }
 
     if (bill.advancePayment > 0) {
-      doc.text("Advance Credit Applied:", 120, currentY);
+      doc.text("Advance Used:", 120, currentY);
       doc.text(`- Rs. ${bill.advancePayment}`, 196, currentY, { align: "right" });
       currentY += 6;
     }
@@ -242,41 +232,42 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
 
     // Amount Payable
     doc.setFont("helvetica", "bold");
-    doc.text("Amount Payable:", 120, currentY);
+    doc.text("Amount to Pay:", 120, currentY);
     doc.text(`Rs. ${bill.finalTotal}`, 196, currentY, { align: "right" });
     currentY += 6;
 
     // Direct Bill Payment
     doc.setFont("helvetica", "normal");
-    doc.text("Bill Payment After Generation:", 120, currentY);
+    doc.text("Paid on This Bill:", 120, currentY);
     doc.text(`Rs. ${bill.amountPaid}`, 196, currentY, { align: "right" });
     currentY += 6;
 
     // Net Outstanding
     doc.setFont("helvetica", "bold");
-    doc.text("Net Balance Due:", 120, currentY);
+    doc.text("Amount Due (Baki):", 120, currentY);
     doc.text(`Rs. ${Math.max(0, bill.finalTotal - bill.amountPaid)}`, 196, currentY, { align: "right" });
     currentY += 10;
 
     // Payment notice
-    if (settings?.upiId) {
+    const paymentOptions = [settings?.upiId, settings?.upiPhone].filter(Boolean);
+    if (paymentOptions.length) {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8);
-      doc.text(`Please pay via UPI to: ${settings.upiId}`, 14, currentY);
+      doc.text(`Pay by UPI: ${paymentOptions.join(" or ")}`, 14, currentY);
       doc.text("Thank you for your business!", 14, currentY + 6);
     } else {
       doc.setFontSize(8);
       doc.text("Thank you for your business!", 14, currentY);
     }
 
-    doc.save(`Invoice-${bill.billNumber}.pdf`);
+    doc.save(`Bill-${bill.billNumber}.pdf`);
   };
 
-  if (loading) {
+  if (loading || loadingSettings) {
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-3">
         <Loader2 className="h-10 w-10 text-primary animate-spin" />
-        <p className="text-sm text-muted-foreground">Loading invoice details...</p>
+        <p className="text-sm text-muted-foreground">Loading bill details...</p>
       </div>
     );
   }
@@ -285,10 +276,10 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
   if (bill.isCarriedForward) {
     return (
       <div className="mx-auto max-w-lg rounded-xl border border-border bg-card p-6 space-y-3">
-        <h2 className="font-bold">{bill.billNumber} &middot; Balance carried forward</h2>
-        <p>This balance is included in a newer invoice. No separate payment is due here.</p>
+        <h2 className="font-bold">{bill.billNumber} &middot; Amount added to a newer bill</h2>
+        <p>This amount is in the new bill. Do not pay it again.</p>
         <Link className="font-semibold text-primary" href={bill.carriedForwardTo ? "/customer/bills/" + bill.carriedForwardTo : "/customer/bills"}>
-          {bill.carriedForwardTo ? "View next invoice" : "View active bills"}
+          {bill.carriedForwardTo ? "View next bill" : "View active bills"}
         </Link>
       </div>
     );
@@ -331,7 +322,7 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Invoices</span>
+          <span>Back to Bills</span>
         </Link>
 
         <div className="flex flex-wrap gap-2">
@@ -340,7 +331,7 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
             className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-border bg-card hover:bg-muted text-xs font-semibold rounded-lg transition cursor-pointer"
           >
             <Printer className="h-3.5 w-3.5" />
-            <span>Print Invoice</span>
+            <span>Print Bill</span>
           </button>
           <button
             onClick={handleDownloadPDF}
@@ -375,17 +366,21 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
               {settings?.address || "123, Main Street, Pune, Maharashtra"}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Contact: {settings?.contactNumber || "+91 9876543210"}
+              {settings?.contactNumber && (
+                <a href={`tel:${settings.contactNumber.replace(/[^+\d]/g, "")}`} className="hover:underline">
+                  Contact: {settings.contactNumber}
+                </a>
+              )}
             </p>
             <div className="flex flex-wrap gap-2 mt-2">
               {bill.customerId?.pricingType === "special" && (
                 <span className="text-[9px] bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 font-bold px-2 py-0.5 rounded-full inline-block shadow-sm">
-                  ⭐ Special Customer Pricing
+                  ⭐ Special Rates
                 </span>
               )}
               {bill.isAdjusted && (
                 <span className="text-[9px] bg-violet-100 text-violet-800 dark:bg-violet-950/40 dark:text-violet-400 font-bold px-2 py-0.5 rounded-full inline-block shadow-sm">
-                  ✏️ Adjusted Bill
+                  ✏️ Updated Bill
                 </span>
               )}
             </div>
@@ -393,7 +388,7 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
 
           <div className="text-left md:text-right">
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
-              Invoice Statement
+              Bill Details
             </span>
             <span className="text-lg md:text-xl font-black block mt-0.5">{bill.billNumber}</span>
             <span className="text-xs text-muted-foreground block mt-1">
@@ -414,20 +409,20 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
           </div>
           <div className="md:text-right">
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
-              Billing Period:
+              Bill Dates:
             </span>
             <span className="font-extrabold text-sm block mt-1">
               {formatBillingPeriod(bill.billingPeriodStart, bill.billingPeriodEnd)}
             </span>
             <span className="text-xs text-muted-foreground block mt-1.5">
-              Cycle: Item-based ledger
+              Charges as per daily entries
             </span>
           </div>
         </div>
 
         {/* Daily Ledger Breakdown */}
         <div className="space-y-4">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily Ledger (Day-by-Day)</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily Tiffin Details</h3>
           <div className="border border-border rounded-xl overflow-hidden overflow-x-auto">
             <table className="w-full text-left text-xs md:text-sm font-medium min-w-[500px]">
               <thead>
@@ -507,35 +502,7 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start border-t border-border pt-6">
           {/* UPI details QR */}
           <div className="md:col-span-6 space-y-4">
-            {settings?.upiId ? (
-              <div className="p-4 bg-muted rounded-2xl border border-border space-y-3 max-w-sm">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <CreditCard className="h-4 w-4" />
-                  <span>Scan to pay via UPI</span>
-                </h4>
-                
-                <div className="flex items-center gap-4">
-                  {settings.upiQrCode ? (
-                    <div className="h-20 w-20 bg-white border border-border p-1.5 rounded-lg flex-shrink-0 flex items-center justify-center">
-                      <img src={settings.upiQrCode} alt="UPI QR" className="h-full w-full object-contain" />
-                    </div>
-                  ) : (
-                    <div className="h-20 w-20 bg-white border border-border p-2.5 rounded-lg flex-shrink-0 flex items-center justify-center text-muted-foreground">
-                      <QrCode className="h-full w-full" />
-                    </div>
-                  )}
-                  <div className="min-w-0">
-                    <span className="text-xs font-bold block truncate">{settings.messName}</span>
-                    <span className="text-[10px] text-muted-foreground block font-semibold select-all truncate mt-0.5">
-                      UPI ID: {settings.upiId}
-                    </span>
-                    <span className="text-[9px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400 font-semibold px-2 py-0.5 rounded-full mt-1.5 inline-block">
-                      Secure Payment
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ) : null}
+            <UpiPaymentCard />
             
             {bill.notes && (
               <div className="p-3 bg-zinc-50 dark:bg-zinc-900 rounded-lg text-xs font-semibold text-muted-foreground border border-border">
@@ -544,7 +511,7 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
             )}
 
             <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Meal & Extra Item Count</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Tiffins & Extras</h4>
               <div className="space-y-2 text-sm font-semibold">
                 <div className="flex items-center justify-between">
                   <span>Half Tiffins</span>

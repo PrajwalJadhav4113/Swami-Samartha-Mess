@@ -156,7 +156,7 @@ function CustomersListContent() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h2 className="text-2xl font-bold tracking-tight">Customer Database</h2>
+            <h2 className="text-2xl font-bold tracking-tight">Customers</h2>
             {totalCustomers > 0 && (
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20">
                 {totalCustomers} {debouncedSearch || statusFilter || pricingFilter ? "found" : "total"}
@@ -164,7 +164,7 @@ function CustomersListContent() {
             )}
           </div>
           <p className="text-sm text-muted-foreground">
-            Manage your tiffin customers, details, and view their individual portfolios.
+            Add customers or open a name to see tiffins, bills and payments.
           </p>
         </div>
         <button
@@ -172,7 +172,7 @@ function CustomersListContent() {
           className="inline-flex items-center gap-2 bg-primary hover:bg-primary/95 text-white font-semibold px-4 py-2.5 rounded-xl hover-lift shadow-md transition self-start cursor-pointer"
         >
           <UserPlus className="h-4.5 w-4.5" />
-          <span>New Customer</span>
+          <span>Add Customer</span>
         </button>
       </div>
 
@@ -215,8 +215,8 @@ function CustomersListContent() {
               onChange={(e) => setPricingFilter(e.target.value)}
               className="pl-3 pr-8 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold focus:outline-none focus:border-primary/30 appearance-none cursor-pointer"
             >
-              <option value="">All Customer Pricing</option>
-              <option value="standard">Normal Customer</option>
+              <option value="">All Rates</option>
+              <option value="standard">Regular Customer</option>
               <option value="special">⭐ Special Customer</option>
             </select>
           </div>
@@ -228,7 +228,7 @@ function CustomersListContent() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 backdrop-blur-sm p-4">
           <div className="w-full max-w-lg bg-card border border-border rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="px-6 py-4 border-b border-border flex items-center justify-between">
-              <h3 className="font-bold text-base">Register New Customer</h3>
+              <h3 className="font-bold text-base">Add Customer</h3>
               <button
                 onClick={() => {
                   setShowAddForm(false);
@@ -293,7 +293,7 @@ function CustomersListContent() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                    Username * (Portal Login)
+                    Username * (for login)
                   </label>
                   <div className="relative">
                     <input
@@ -358,7 +358,7 @@ function CustomersListContent() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                    Dietary Preference *
+                    Food Choice *
                   </label>
                   <div className="relative">
                     <select
@@ -366,14 +366,14 @@ function CustomersListContent() {
                       onChange={(e) => setDietPreference(e.target.value as any)}
                       className="w-full px-3 py-2.5 bg-muted/40 border border-border/80 focus:border-primary/40 focus:bg-card focus:ring-2 focus:ring-primary/10 rounded-xl focus:outline-none transition-all duration-200 text-sm font-semibold cursor-pointer"
                     >
-                      <option value="both">Eat Both (Veg/Non-Veg)</option>
+                      <option value="both">Veg & Non-Veg</option>
                       <option value="veg">Vegetarian</option>
                     </select>
                   </div>
                 </div>
                 <div>
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                    Pricing Type *
+                    Rate Type *
                   </label>
                   <div className="relative">
                     <select
@@ -381,7 +381,7 @@ function CustomersListContent() {
                       onChange={(e) => setPricingType(e.target.value as any)}
                       className="w-full px-3 py-2.5 bg-muted/40 border border-border/80 focus:border-primary/40 focus:bg-card focus:ring-2 focus:ring-primary/10 rounded-xl focus:outline-none transition-all duration-200 text-sm font-semibold cursor-pointer"
                     >
-                      <option value="standard">Normal Customer</option>
+                      <option value="standard">Regular Customer</option>
                       <option value="special">⭐ Special Customer</option>
                     </select>
                   </div>
@@ -424,7 +424,7 @@ function CustomersListContent() {
           <User className="h-10 w-10 text-muted-foreground/60 mx-auto mb-3" />
           <h4 className="font-bold text-sm">No Customers Found</h4>
           <p className="text-xs text-muted-foreground max-w-xs mx-auto mt-1">
-            Try adjusting your search criteria, filter options, or register a new customer profile.
+            Try another name or mobile number, or tap Add Customer.
           </p>
         </div>
       ) : (
@@ -470,7 +470,7 @@ function CustomersListContent() {
                         </span>
                       ) : (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400 border border-amber-200 dark:border-amber-900/30">
-                          Eat Both
+                          Veg & Non-Veg
                         </span>
                       )}
                     </div>
@@ -549,7 +549,7 @@ function CustomersListContent() {
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-border bg-card hover:bg-muted text-xs font-semibold rounded-lg transition"
                     >
                       <Eye className="h-3.5 w-3.5" />
-                      <span>View Profile</span>
+                      <span>View Details</span>
                     </Link>
                   </div>
                 </div>
@@ -594,7 +594,7 @@ export default function CustomersList() {
     <Suspense fallback={
       <div className="flex flex-col items-center justify-center py-20 gap-3">
         <Loader2 className="h-8 w-8 text-primary animate-spin" />
-        <p className="text-sm text-muted-foreground">Loading customers interface...</p>
+        <p className="text-sm text-muted-foreground">Loading customers...</p>
       </div>
     }>
       <CustomersListContent />

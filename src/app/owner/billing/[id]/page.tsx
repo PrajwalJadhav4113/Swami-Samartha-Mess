@@ -107,6 +107,7 @@ interface BusinessSettings {
   address: string;
   contactNumber: string;
   upiId?: string;
+  upiPhone?: string;
   upiQrCode?: string;
 }
 
@@ -145,9 +146,9 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
       if (res.ok) {
         success(
           status === "paid"
-            ? "Invoice marked as fully paid"
-            : "Invoice marked as pending",
-          "Invoice Updated"
+            ? "Bill marked paid"
+            : "Bill marked unpaid",
+          "Bill Updated"
         );
         // Refresh bill data
         const billRes = await fetch(`/api/owner/billing/${id}`);
@@ -168,7 +169,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
   const handleConfirmEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!adjustmentReason.trim()) {
-      error("Please provide an adjustment reason");
+      error("Enter why you changed the bill");
       return;
     }
     setSavingEdit(true);
@@ -190,11 +191,11 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to save edits");
 
-      success("Invoice adjusted successfully!");
+      success("Bill updated");
       setBill(data.bill);
       setIsEditing(false);
     } catch (err: any) {
-      error(err.message || "Error saving adjustments");
+      error(err.message || "Could not save the bill");
     } finally {
       setSavingEdit(false);
     }
@@ -206,7 +207,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
       try {
         // Fetch bill
         const billRes = await fetch(`/api/owner/billing/${id}`);
-        if (!billRes.ok) throw new Error("Invoice not found");
+        if (!billRes.ok) throw new Error("Bill not found");
         const billData = await billRes.json();
         setBill(billData);
 
@@ -224,7 +225,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
           setMenuItems(menuData.filter((m: MenuItem) => m.isActive));
         }
       } catch (err: any) {
-        error(err.message || "Failed to load invoice details");
+        error(err.message || "Failed to load bill details");
         router.push("/owner/billing");
       } finally {
         setLoading(false);
@@ -239,13 +240,13 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
     try {
       const res = await fetch(`/api/owner/billing/${id}`, { method: "DELETE" });
       if (res.ok) {
-        success("Invoice deleted successfully");
+        success("Bill deleted successfully");
         router.push("/owner/billing");
       } else {
         throw new Error();
       }
     } catch (err) {
-      error("Failed to delete invoice");
+      error("Failed to delete bill");
       setDeleting(false);
     }
   };
@@ -260,7 +261,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
     const doc = new jsPDF();
     const messTitle = settings?.messName || "Swami Samartha Mess";
     const messAddr = settings?.address || "123, Main Street, Pune, Maharashtra";
-    const messPhone = settings?.contactNumber || "+91 9876543210";
+    const messPhone = settings?.contactNumber;
 
     // 1. Header Mess Branding
     doc.setFontSize(20);
@@ -270,7 +271,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
     doc.text(messAddr, 14, 26);
-    doc.text(`Contact: ${messPhone}`, 14, 31);
+    if (messPhone) doc.text(`Contact: ${messPhone}`, 14, 31);
 
     // Divider Line
     doc.setDrawColor(200, 200, 200);
@@ -279,7 +280,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
     // 2. Invoice Meta Details
     doc.setFontSize(10);
     doc.setFont("helvetica", "bold");
-    doc.text(`INVOICE STATEMENT: ${bill.billNumber}`, 14, 45);
+    doc.text(`BILL NO.: ${bill.billNumber}`, 14, 45);
 
     doc.setFont("helvetica", "normal");
     doc.text(`Bill Date: ${new Date(bill.createdAt).toLocaleDateString()}`, 14, 51);
@@ -352,14 +353,14 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
     let currentY = finalY;
 
     // Previous Balance
-    doc.text("Previous Balance Due:", 120, currentY);
+    doc.text("Old Dues:", 120, currentY);
     doc.text(`Rs. ${bill.previousBalance}`, 196, currentY, { align: "right" });
     currentY += 6;
 
     // Subtotal (Meals + Extras)
     const mealSub = bill.mealDetails.reduce((sum, m) => sum + m.amount, 0);
     const extSub = bill.extraItemsDetails.reduce((sum, e) => sum + e.amount, 0);
-    doc.text("Current Cycle Charges:", 120, currentY);
+    doc.text("New Charges:", 120, currentY);
     doc.text(`Rs. ${mealSub + extSub}`, 196, currentY, { align: "right" });
     currentY += 6;
 
@@ -372,7 +373,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
 
     // Advance
     if (bill.advancePayment > 0) {
-      doc.text("Advance Credit Applied:", 120, currentY);
+      doc.text("Advance Used:", 120, currentY);
       doc.text(`- Rs. ${bill.advancePayment}`, 196, currentY, { align: "right" });
       currentY += 6;
     }
@@ -384,27 +385,28 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
 
     // Amount Payable
     doc.setFont("helvetica", "bold");
-    doc.text("Amount Payable:", 120, currentY);
+    doc.text("Amount to Pay:", 120, currentY);
     doc.text(`Rs. ${bill.finalTotal}`, 196, currentY, { align: "right" });
     currentY += 6;
 
     // Bill Payment
     doc.setFont("helvetica", "normal");
-    doc.text("Bill Payment After Generation:", 120, currentY);
+    doc.text("Paid on This Bill:", 120, currentY);
     doc.text(`Rs. ${bill.amountPaid}`, 196, currentY, { align: "right" });
     currentY += 6;
 
     // Net Outstanding
     doc.setFont("helvetica", "bold");
-    doc.text("Net Balance Due:", 120, currentY);
+    doc.text("Amount Due (Baki):", 120, currentY);
     doc.text(`Rs. ${Math.max(0, bill.finalTotal - bill.amountPaid)}`, 196, currentY, { align: "right" });
     currentY += 10;
 
     // Payment notice & UPI ID
-    if (settings?.upiId) {
+    const paymentOptions = [settings?.upiId, settings?.upiPhone].filter(Boolean);
+    if (paymentOptions.length) {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8);
-      doc.text(`Please pay via UPI to: ${settings.upiId}`, 14, currentY);
+      doc.text(`Pay by UPI: ${paymentOptions.join(" or ")}`, 14, currentY);
       doc.text("Thank you for your business!", 14, currentY + 6);
     } else {
       doc.setFontSize(8);
@@ -412,14 +414,14 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
     }
 
     // Save document
-    doc.save(`Invoice-${bill.billNumber}.pdf`);
+    doc.save(`Bill-${bill.billNumber}.pdf`);
   };
 
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-3">
         <Loader2 className="h-10 w-10 text-primary animate-spin" />
-        <p className="text-sm text-muted-foreground">Loading invoice view...</p>
+        <p className="text-sm text-muted-foreground">Loading bill...</p>
       </div>
     );
   }
@@ -428,10 +430,10 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
   if (bill.isCarriedForward) {
     return (
       <div className="mx-auto max-w-lg rounded-xl border border-border bg-card p-6 space-y-3">
-        <h2 className="font-bold">{bill.billNumber} &middot; Balance carried forward</h2>
-        <p>This balance is included in a newer invoice. No separate payment is due here.</p>
+        <h2 className="font-bold">{bill.billNumber} &middot; Amount added to a newer bill</h2>
+        <p>This amount is in the new bill. Do not pay it again.</p>
         <Link className="font-semibold text-primary" href={bill.carriedForwardTo ? "/owner/billing/" + bill.carriedForwardTo : "/owner/billing"}>
-          {bill.carriedForwardTo ? "View next invoice" : "View active bills"}
+          {bill.carriedForwardTo ? "View next bill" : "View active bills"}
         </Link>
       </div>
     );
@@ -481,7 +483,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Invoices</span>
+          <span>Back to Bills</span>
         </Link>
 
         <div className="flex flex-wrap gap-2">
@@ -496,7 +498,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
               ) : (
                 <CheckCircle className="h-3.5 w-3.5" />
               )}
-              <span>Mark as Paid</span>
+              <span>Mark Paid</span>
             </button>
           ) : (
             <button
@@ -509,12 +511,12 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
               ) : (
                 <AlertCircle className="h-3.5 w-3.5" />
               )}
-              <span>Mark as Pending</span>
+              <span>Mark Unpaid</span>
             </button>
           )}
           {bill.status === "SUPERSEDED" ? (
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 text-xs font-semibold rounded-lg cursor-not-allowed opacity-70">
-              <span>🔒 Read-Only (Superseded)</span>
+              <span>🔒 Old Bill (Replaced)</span>
             </span>
           ) : (
             <button
@@ -539,7 +541,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
             className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-border bg-card hover:bg-muted text-xs font-semibold rounded-lg transition cursor-pointer"
           >
             <Printer className="h-3.5 w-3.5" />
-            <span>Print Invoice</span>
+            <span>Print Bill</span>
           </button>
           <button
             onClick={handleDownloadPDF}
@@ -563,8 +565,8 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
         <form onSubmit={handleConfirmEdit} className="bg-card border border-border rounded-3xl p-8 md:p-12 shadow-md space-y-6 no-print">
           <div className="flex items-center justify-between border-b border-border pb-4">
             <div>
-              <h3 className="text-lg font-bold text-foreground">Edit Finalized Bill {bill.billNumber}</h3>
-              <p className="text-xs text-muted-foreground">Adjust quantities, rates, extras, discounts, and save.</p>
+              <h3 className="text-lg font-bold text-foreground">Edit Bill {bill.billNumber}</h3>
+              <p className="text-xs text-muted-foreground">Change the number of tiffins, rates, extras or discount. Then save.</p>
             </div>
             <button
               type="button"
@@ -577,7 +579,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
 
           {/* Standard Meals Edit Grid */}
           <div className="space-y-3">
-            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">Standard Tiffin Meals</span>
+            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">Regular Tiffins</span>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {(["morning_full", "morning_half", "night_full", "night_half"] as const).map((type) => {
                 const existing = editMealDetails.find((m) => m.type === type) || { type, quantity: 0, rate: 80, amount: 0 };
@@ -750,7 +752,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
               />
             </div>
             <div>
-              <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">Advance Applied (₹)</label>
+              <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">Advance Used (₹)</label>
               <input
                 type="number"
                 min="0"
@@ -778,13 +780,13 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
               <span className="font-extrabold text-foreground ml-1.5">₹{bill.originalTotal || bill.finalTotal}</span>
             </div>
             <div>
-              <span className="text-muted-foreground">Adjustment Difference:</span>
+              <span className="text-muted-foreground">Change in Amount:</span>
               <span className={`font-extrabold ml-1.5 ${editAdjustmentAmount >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                 {editAdjustmentAmount >= 0 ? '+' : ''}₹{editAdjustmentAmount}
               </span>
             </div>
             <div className="text-base font-black">
-              <span className="text-foreground">New Final Total:</span>
+              <span className="text-foreground">New Bill Total:</span>
               <span className="text-primary ml-1.5">₹{newFinalTotal}</span>
             </div>
           </div>
@@ -792,7 +794,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
           {/* Reason for Edit */}
           <div>
             <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-              Reason for Adjustment / Correction <span className="text-rose-500">*</span>
+              Why are you changing the bill? <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
@@ -807,7 +809,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
           {/* Notes field */}
           <div>
             <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-              Internal Notes (Optional)
+              Notes (Optional)
             </label>
             <input
               type="text"
@@ -833,7 +835,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
               className="px-4 py-2 bg-primary hover:bg-primary/95 text-white font-semibold text-sm rounded-xl hover-lift shadow transition flex items-center gap-1.5 cursor-pointer"
             >
               {savingEdit ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              <span>Save & Apply Adjustment</span>
+              <span>Save Bill Changes</span>
             </button>
           </div>
         </form>
@@ -860,17 +862,21 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
               {settings?.address || "123, Main Street, Pune, Maharashtra"}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Contact: {settings?.contactNumber || "+91 9876543210"}
+              {settings?.contactNumber && (
+                <a href={`tel:${settings.contactNumber.replace(/[^+\d]/g, "")}`} className="hover:underline">
+                  Contact: {settings.contactNumber}
+                </a>
+              )}
             </p>
             <div className="flex flex-wrap gap-2 mt-2">
               {bill.customerId?.pricingType === "special" && (
                 <span className="text-[9px] bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 font-bold px-2 py-0.5 rounded-full inline-block shadow-sm">
-                  ⭐ Special Customer Pricing
+                  ⭐ Special Rates
                 </span>
               )}
               {bill.isAdjusted && (
                 <span className="text-[9px] bg-violet-100 text-violet-800 dark:bg-violet-950/40 dark:text-violet-400 font-bold px-2 py-0.5 rounded-full inline-block shadow-sm">
-                  ✏️ Adjusted Bill
+                  ✏️ Updated Bill
                 </span>
               )}
             </div>
@@ -878,7 +884,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
 
           <div className="text-left md:text-right">
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
-              Invoice Statement
+              Bill Details
             </span>
             <span className="text-lg md:text-xl font-black block mt-0.5">{bill.billNumber}</span>
             <span className="text-xs text-muted-foreground block mt-1">
@@ -899,20 +905,20 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
           </div>
           <div className="md:text-right">
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
-              Billing Period:
+              Bill Dates:
             </span>
             <span className="font-extrabold text-sm block mt-1">
               {formatBillingPeriod(bill.billingPeriodStart, bill.billingPeriodEnd)}
             </span>
             <span className="text-xs text-muted-foreground block mt-1.5">
-              Cycle: Item-based ledger
+              Charges as per daily entries
             </span>
           </div>
         </div>
 
         {/* Daily Ledger Breakdown */}
         <div className="space-y-4">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily Ledger (Day-by-Day)</h3>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily Tiffin Details</h3>
           <div className="border border-border rounded-xl overflow-hidden overflow-x-auto">
             <table className="w-full text-left text-xs md:text-sm font-medium min-w-[500px]">
               <thead>
@@ -1022,7 +1028,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
               </div>
             ) : (
               <p className="text-xs text-muted-foreground italic">
-                * Note: Register your UPI details in Settings to automatically generate a scan QR Code here.
+                Add your UPI ID and upload your QR in Settings.
               </p>
             )}
             
@@ -1033,7 +1039,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
             )}
 
             <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Meal & Extra Item Count</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Tiffins & Extras</h4>
               <div className="space-y-2 text-sm font-semibold">
                 <div className="flex items-center justify-between">
                   <span>Half Tiffins</span>
@@ -1067,14 +1073,14 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
         {bill.adjustmentHistory && bill.adjustmentHistory.length > 0 && (
           <div className="border-t border-border pt-6 mt-6 space-y-4 no-print">
             <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <span>Adjustment Audit History Log</span>
+              <span>Bill Changes</span>
             </h3>
             <div className="space-y-4">
               {bill.adjustmentHistory.map((history, historyIdx) => (
                 <div key={historyIdx} className="p-4 bg-muted/40 border border-border rounded-xl text-xs space-y-2.5">
                   <div className="flex justify-between items-start flex-wrap gap-2 border-b border-border/50 pb-2">
                     <div>
-                      <span className="font-extrabold text-foreground">Adjusted by: {history.changedBy}</span>
+                      <span className="font-extrabold text-foreground">Changed by: {history.changedBy}</span>
                       <span className="text-[10px] text-muted-foreground block mt-0.5">
                         {new Date(history.changedAt).toLocaleString()}
                       </span>
@@ -1082,26 +1088,26 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
                     <div className="text-right font-semibold">
                       <span className="text-foreground">Original: ₹{history.originalAmount}</span>
                       <span className={`block text-[10px] ${history.adjustmentAmount >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                        Adjustment: {history.adjustmentAmount >= 0 ? '+' : ''}₹{history.adjustmentAmount}
+                        Change: {history.adjustmentAmount >= 0 ? '+' : ''}₹{history.adjustmentAmount}
                       </span>
                       <span className="font-black text-foreground block">Final: ₹{history.finalAmount}</span>
                     </div>
                   </div>
                   
                   <div>
-                    <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider block">Reason for adjustment:</span>
+                    <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider block">Reason:</span>
                     <span className="font-semibold text-foreground text-xs">{history.reason}</span>
                   </div>
 
                   {history.changes && history.changes.length > 0 && (
                     <div className="space-y-1.5 mt-2">
-                      <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider block">Change Details:</span>
+                      <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider block">What changed:</span>
                       <div className="divide-y divide-border/40 border border-border/40 rounded-lg overflow-hidden bg-card">
                         {history.changes.map((change, changeIdx) => (
                           <div key={changeIdx} className="p-2.5 flex justify-between items-center text-[11px] hover:bg-muted/10 font-medium">
                             <span className="capitalize text-foreground font-bold">{change.itemName}</span>
                             <div className="flex gap-x-4 text-muted-foreground">
-                              <span>Qty: {change.oldQty} → {change.newQty} (Diff: {change.newQty - change.oldQty})</span>
+                              <span>Qty: {change.oldQty} → {change.newQty} (Change: {change.newQty - change.oldQty})</span>
                               <span>Rate: ₹{change.oldRate} → ₹{change.newRate}</span>
                               <span className="font-bold text-foreground">Amount: ₹{change.oldAmount} → ₹{change.newAmount}</span>
                             </div>

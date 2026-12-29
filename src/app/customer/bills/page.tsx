@@ -28,11 +28,11 @@ export default function CustomerBillsList() {
     setLoading(true);
     try {
       const res = await fetch("/api/customer/bills");
-      if (!res.ok) throw new Error("Could not retrieve invoices");
+      if (!res.ok) throw new Error("Could not load bills");
       const data = await res.json();
       setBills(data);
     } catch (err: any) {
-      error(err.message || "Failed to load invoices list");
+      error(err.message || "Failed to load bills list");
     } finally {
       setLoading(false);
     }
@@ -48,32 +48,32 @@ export default function CustomerBillsList() {
   return (
     <div className="space-y-6 max-w-4xl mx-auto animate-in fade-in duration-300">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">My Invoices</h2>
+        <h2 className="text-2xl font-bold tracking-tight">My Bills</h2>
         <p className="text-sm text-muted-foreground">
-          Review monthly itemized bills, amounts outstanding, and scan UPI options.
+          Check your bills and amount due. Open a bill to pay by UPI.
         </p>
       </div>
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 gap-3">
           <Loader2 className="h-8 w-8 text-primary animate-spin" />
-          <p className="text-sm text-muted-foreground">Retrieving invoices...</p>
+          <p className="text-sm text-muted-foreground">Loading bills...</p>
         </div>
       ) : bills.length === 0 ? (
         <div className="bg-card border border-border p-12 text-center rounded-2xl">
           <Receipt className="h-10 w-10 text-muted-foreground/60 mx-auto mb-3" />
-          <h4 className="font-bold text-sm">No Invoices Found</h4>
+          <h4 className="font-bold text-sm">No Bills Found</h4>
           <p className="text-xs text-muted-foreground max-w-xs mx-auto mt-1">
-            Excellent! You do not have any bills recorded yet.
+            Your bills will appear here.
           </p>
         </div>
       ) : (
         <div className="space-y-8">
           {/* Active / Current Bills Section */}
           <div className="space-y-4">
-            <h3 className="text-base font-bold text-foreground">Current Active Invoices</h3>
+            <h3 className="text-base font-bold text-foreground">Current Bills</h3>
             {activeBills.length === 0 ? (
-              <p className="text-xs text-muted-foreground italic">No current active bills.</p>
+              <p className="text-xs text-muted-foreground italic">No new bills.</p>
             ) : (
               activeBills.map((bill) => {
                 const outstanding = bill.finalTotal - bill.amountPaid;
@@ -103,7 +103,7 @@ export default function CustomerBillsList() {
                         <span>
                           Period: {formatBillingPeriod(bill.billingPeriodStart, bill.billingPeriodEnd)}
                         </span>
-                        <span>Generated: {new Date(bill.createdAt).toLocaleDateString()}</span>
+                        <span>Bill Date: {new Date(bill.createdAt).toLocaleDateString()}</span>
                       </div>
 
                       <div className="grid grid-cols-3 gap-4 max-w-sm pt-1.5">
@@ -116,7 +116,7 @@ export default function CustomerBillsList() {
                           <span className="text-sm font-extrabold text-emerald-600 block">₹{bill.amountPaid}</span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-muted-foreground block font-bold uppercase">Due Balance</span>
+                          <span className="text-[10px] text-muted-foreground block font-bold uppercase">Amount Due (Baki)</span>
                           <span
                             className={`text-sm font-extrabold block ${
                               outstanding > 0 ? "text-rose-600" : "text-muted-foreground"
@@ -134,7 +134,7 @@ export default function CustomerBillsList() {
                         className="inline-flex items-center gap-1.5 bg-primary hover:bg-primary/95 text-white font-semibold text-xs px-4 py-2.5 rounded-xl hover-lift shadow transition cursor-pointer"
                       >
                         <FileText className="h-4 w-4" />
-                        <span>Open Invoice</span>
+                        <span>Open Bill</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
                     </div>
@@ -147,7 +147,7 @@ export default function CustomerBillsList() {
           {/* Bill History (Superseded Bills) Section */}
           {supersededBills.length > 0 && (
             <div className="space-y-3 border-t border-border pt-6">
-              <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Bill History (Superseded)</h3>
+              <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Old Bills (Replaced)</h3>
               <div className="space-y-3">
                 {supersededBills.map((bill) => (
                   <div
@@ -158,7 +158,7 @@ export default function CustomerBillsList() {
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-sm">{bill.billNumber}</span>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                          SUPERSEDED
+                          REPLACED
                         </span>
                       </div>
                       <div className="text-muted-foreground">
@@ -171,7 +171,7 @@ export default function CustomerBillsList() {
                         href={`/customer/bills/${bill._id}`}
                         className="text-xs font-semibold px-3 py-1.5 border border-border rounded-lg hover:bg-muted transition"
                       >
-                        View Record
+                        View Bill
                       </Link>
                     </div>
                   </div>

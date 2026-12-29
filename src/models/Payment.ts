@@ -24,7 +24,7 @@ export interface IPaymentEditHistory {
 
 export interface IPayment extends Document {
   customerId: mongoose.Types.ObjectId;
-  billId?: mongoose.Types.ObjectId; // Nullable, if payment was general account credit rather than specific bill
+  billId?: mongoose.Types.ObjectId | null; // General account credit has no specific bill.
   amount: number;
   paymentType: "BILL_PAYMENT" | "ADVANCE";
   paymentDate: Date;
