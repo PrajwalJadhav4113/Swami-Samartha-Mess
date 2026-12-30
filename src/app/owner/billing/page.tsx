@@ -709,7 +709,7 @@ function BillingEngineContent() {
                   )}
                 </fieldset>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid sm:grid-cols-2 gap-4">
                   <div>
                     <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
                       Discount (₹)
@@ -808,8 +808,8 @@ function BillingEngineContent() {
           <button
             type="button"
             onClick={() => setSelectedMonth("all")}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${selectedMonth === "all"
-              ? "bg-primary text-white shadow-sm glow-primary"
+            className={`min-h-11 px-3 py-1.5 rounded-xl text-sm font-bold whitespace-nowrap transition cursor-pointer ${selectedMonth === "all"
+              ? "bg-primary text-white shadow-sm"
               : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
           >
@@ -820,8 +820,8 @@ function BillingEngineContent() {
               key={m.value}
               type="button"
               onClick={() => setSelectedMonth(m.value)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${selectedMonth === m.value
-                ? "bg-primary text-white shadow-sm glow-primary"
+              className={`min-h-11 px-3 py-1.5 rounded-xl text-sm font-bold whitespace-nowrap transition cursor-pointer ${selectedMonth === m.value
+                ? "bg-primary text-white shadow-sm"
                 : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
                 }`}
             >
@@ -842,7 +842,7 @@ function BillingEngineContent() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search bills by customer name or bill number"
-            placeholder="Search by customer name or bill number"
+            placeholder="Customer or bill number"
             className="w-full pl-9 pr-4 py-2.5 bg-card border border-border rounded-xl focus:border-primary/20 focus:outline-none transition text-sm font-medium"
           />
         </div>
@@ -899,7 +899,7 @@ function BillingEngineContent() {
       ) : (
         <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
           {/* Desktop view */}
-          <div className="hidden md:block overflow-x-auto">
+          <div className="hidden xl:block overflow-x-auto">
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-muted-foreground text-xs font-bold uppercase">
@@ -968,20 +968,20 @@ function BillingEngineContent() {
           </div>
 
           {/* Mobile view */}
-          <div className="block md:hidden divide-y divide-border">
+          <div className="grid sm:grid-cols-2 xl:hidden">
             {filteredBills.map((b) => (
-              <div key={b._id} className="p-4 space-y-3">
-                <div className="flex justify-between items-start">
+              <div key={b._id} className="p-4 space-y-3 border-b border-border sm:odd:border-r">
+                <div className="flex flex-wrap justify-between items-start gap-1">
                   <div>
-                    <span className="font-bold text-sm block">{b.billNumber}</span>
-                    <span className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
+                    <span className="font-medium text-xs text-muted-foreground wrap-anywhere block">{b.billNumber}</span>
+                    <span className="text-base font-bold flex items-center gap-1 mt-0.5">
                       {b.customerId?.pricingType === "special" && (
                         <span className="text-amber-500 font-extrabold" title="Special Customer">⭐</span>
                       )}
                       <span>{b.customerId?.name || "Unknown"}</span>
                     </span>
                   </div>
-                  <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${b.paymentStatus === "paid" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400" :
+                  <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${b.paymentStatus === "paid" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400" :
                     b.paymentStatus === "partially_paid" ? "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400" :
                       "bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-400"
                     }`}>
@@ -989,29 +989,29 @@ function BillingEngineContent() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 text-xs">
-                  <div>
-                    <span className="text-[10px] text-muted-foreground block">Period</span>
-                    <span className="font-semibold block truncate">
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div className="col-span-2">
+                    <span className="text-xs text-muted-foreground block">Period</span>
+                    <span className="font-semibold block">
                       {formatBillingPeriod(b.billingPeriodStart, b.billingPeriodEnd, "shortDate")}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-muted-foreground block">Total</span>
+                    <span className="text-xs text-muted-foreground block">Total</span>
                     <span className="font-bold block text-foreground">₹{b.finalTotal}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-muted-foreground block">Amount Due</span>
+                    <span className="text-xs text-muted-foreground block">Due (baki)</span>
                     <span className="font-bold block text-rose-600">₹{b.finalTotal - b.amountPaid}</span>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/40">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/40">
                   {b.paymentStatus !== "paid" ? (
                     <button
                       disabled={updatingBillId === b._id}
                       onClick={() => handleUpdateBillStatus(b._id, "paid")}
-                      className="text-[10px] bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/20 dark:hover:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 font-bold px-2.5 py-1.5 rounded-lg border border-emerald-200/50 transition cursor-pointer"
+                      className="text-xs bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/20 dark:hover:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 font-bold px-2.5 py-1.5 rounded-lg border border-emerald-200/50 transition cursor-pointer"
                     >
                       {updatingBillId === b._id ? "..." : "Mark Paid"}
                     </button>
@@ -1019,7 +1019,7 @@ function BillingEngineContent() {
                     <button
                       disabled={updatingBillId === b._id}
                       onClick={() => handleUpdateBillStatus(b._id, "pending")}
-                      className="text-[10px] bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/20 dark:hover:bg-amber-950/40 text-amber-600 dark:text-amber-400 font-bold px-2.5 py-1.5 rounded-lg border border-amber-200/50 transition cursor-pointer"
+                      className="text-xs bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/20 dark:hover:bg-amber-950/40 text-amber-600 dark:text-amber-400 font-bold px-2.5 py-1.5 rounded-lg border border-amber-200/50 transition cursor-pointer"
                     >
                       {updatingBillId === b._id ? "..." : "Mark Unpaid"}
                     </button>

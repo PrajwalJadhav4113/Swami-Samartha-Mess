@@ -66,7 +66,7 @@ export default function MessClosurePage() {
         </h3>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
                 Start Date *

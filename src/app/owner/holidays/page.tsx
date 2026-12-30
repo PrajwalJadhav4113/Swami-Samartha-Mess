@@ -158,7 +158,7 @@ export default function HolidaysManager() {
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
                   Start Date
@@ -229,7 +229,7 @@ export default function HolidaysManager() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="record-list w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-muted-foreground text-xs font-bold uppercase">
                     <th className="pb-3">Customer</th>
@@ -241,7 +241,7 @@ export default function HolidaysManager() {
                 <tbody className="divide-y divide-border font-medium">
                   {holidays.map((h) => (
                     <tr key={h._id} className="hover:bg-muted/30 transition">
-                      <td className="py-3.5 text-xs">
+                      <td data-label="Customer" className="py-3.5 text-xs">
                         {h.customerId ? (
                           <span className="font-bold flex items-center gap-1">
                             <Users className="h-3 w-3 text-zinc-500" />
@@ -253,14 +253,14 @@ export default function HolidaysManager() {
                           </span>
                         )}
                       </td>
-                      <td className="py-3.5 text-xs text-muted-foreground">
-                        {new Date(h.startDate).toLocaleDateString()} - {new Date(h.endDate).toLocaleDateString()}
+                      <td data-label="Dates" className="py-3.5 text-xs text-muted-foreground">
+                        {new Date(h.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" })} - {new Date(h.endDate).toLocaleDateString("en-IN", { dateStyle: "medium" })}
                       </td>
-                      <td className="py-3.5 text-xs max-w-xs truncate">{h.reason}</td>
-                      <td className="py-3.5 text-right">
+                      <td data-label="Reason" className="py-3.5 text-xs max-w-xs wrap-anywhere">{h.reason}</td>
+                      <td data-label="Delete" className="py-3.5 text-right">
                         <button
                           onClick={() => handleDeleteHoliday(h._id, h.reason)}
-                          className="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition cursor-pointer"
+                          className="p-3 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition cursor-pointer"
                           title="Delete Holiday"
                         >
                           <Trash2 className="h-4 w-4" />

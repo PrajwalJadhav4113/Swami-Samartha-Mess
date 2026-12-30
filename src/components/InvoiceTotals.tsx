@@ -14,7 +14,7 @@ export function InvoiceTotals({ bill }: { bill: InvoiceAmounts }) {
   const money = (value: number) => "₹" + value.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 
   return (
-    <dl className="md:col-span-6 ml-auto w-full max-w-sm space-y-3 rounded-2xl border border-border bg-card p-4 text-xs font-semibold md:text-sm">
+    <dl className="max-md:order-first md:col-span-6 ml-auto w-full md:max-w-sm space-y-3 rounded-2xl border border-border bg-card p-4 text-sm font-semibold">
       <div className="flex justify-between gap-3">
         <dt>Tiffins and extras</dt><dd>{money(current)}</dd>
       </div>
@@ -35,7 +35,7 @@ export function InvoiceTotals({ bill }: { bill: InvoiceAmounts }) {
       <div className="flex justify-between gap-3 text-muted-foreground">
         <dt>Paid</dt><dd>{money(bill.amountPaid)}</dd>
       </div>
-      <div className={outstanding ? "flex justify-between text-rose-600" : "flex justify-between text-emerald-600"}>
+      <div className={outstanding ? "flex justify-between gap-2 text-base font-bold text-rose-600" : "flex justify-between gap-2 text-base font-bold text-emerald-600"}>
         <dt>Amount due (Baki)</dt><dd>{money(outstanding)}</dd>
       </div>
     </dl>

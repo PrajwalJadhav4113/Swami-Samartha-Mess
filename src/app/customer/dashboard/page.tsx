@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useToast } from "@/components/ui/Toast";
-import { Utensils, AlertCircle, CircleDollarSign, CalendarDays, CreditCard, Clock, IndianRupee, Loader2 } from "lucide-react";
+import { ArrowRight, CalendarDays, ChevronRight, Clock, Loader2, Moon, ReceiptText, Sun, Utensils } from "lucide-react";
 import { UpiPaymentCard } from "../UpiPaymentCard";
 import { formatBillingPeriod } from "@/lib/date-utils";
 import type { MonthlyActivity } from "@/lib/customer-activity";
@@ -19,8 +19,11 @@ interface DashboardData {
   outstandingAmount: number;
   advanceBalance: number;
   monthlyActivity: MonthlyActivity[];
-  recentPayments: any[];
-  menuItems: any[];
+  recentPayments: {
+    _id: string; paymentDate: string; paymentMode: string; amount: number;
+    transactionReference?: string; billId?: { billNumber?: string };
+  }[];
+  menuItems: { _id: string; name: string; category: string; price: number }[];
   latestBill?: {
     _id: string;
     billNumber: string;
@@ -48,8 +51,8 @@ export default function CustomerDashboard() {
         const dashboardData = await res.json();
         setData(dashboardData);
 
-      } catch (err: any) {
-        error(err.message || "Could not load today’s details");
+      } catch (err) {
+        error(err instanceof Error ? err.message : "Could not load today’s details");
       } finally {
         setLoading(false);
       }
@@ -67,205 +70,110 @@ export default function CustomerDashboard() {
     );
   }
 
-  if (!data) return null;
+  if (!data) return (
+    <div className="surface text-center">Couldn’t load today’s details.{" "}
+      <button onClick={() => window.location.reload()} className="font-bold text-primary underline">Try again</button>
+    </div>
+  );
+
+  const money = (value: number) => "₹" + value.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  const bill = data.latestBill;
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-300">
-      {/* Title Header */}
-      <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold tracking-tight">My Tiffins</h2>
-        <p className="text-sm text-muted-foreground">
-          Check your tiffins and amount due. Scan the QR to pay.
-        </p>
-      </div>
+    <div className="space-y-5 sm:space-y-6">
+      <h1 className="page-heading">My tiffins</h1>
 
-      {/* FEAT-004: New Bill Available Notification Card */}
-      {data.latestBill && data.latestBill.paymentStatus !== "paid" && (
-        <div className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white p-6 rounded-3xl shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] bg-white/20 uppercase font-black tracking-wider px-2.5 py-0.5 rounded-full">
-                New Bill Available
-              </span>
-              <span className="text-xs text-white/80 font-semibold">
-                {formatBillingPeriod(data.latestBill.billingPeriodStart, data.latestBill.billingPeriodEnd, "mediumDate")}
-              </span>
-            </div>
-            <h3 className="text-xl font-extrabold tracking-tight">
-              Bill #{data.latestBill.billNumber}
-            </h3>
-            <p className="text-xs text-white/90">
-              Amount to Pay: <span className="font-black text-white text-sm">₹{data.latestBill.finalTotal - data.latestBill.amountPaid}</span> • Status: <span className="font-bold capitalize">{data.latestBill.paymentStatus.replace("_", " ")}</span>
-            </p>
-          </div>
-          <Link
-            href={`/customer/bills/${data.latestBill._id}`}
-            className="inline-flex items-center justify-center gap-2 bg-white text-indigo-700 font-extrabold text-xs px-5 py-3 rounded-xl hover:bg-white/90 transition shadow-sm self-start md:self-auto cursor-pointer"
-          >
-            <span>View & Pay Bill</span>
-            <CreditCard className="h-4 w-4" />
-          </Link>
-        </div>
-      )}
-
-      {/* Grid Status Metrics */}
-      <div className={`grid grid-cols-1 md:grid-cols-3 ${data.advanceBalance > 0 ? "lg:grid-cols-4" : ""} gap-5`}>
-        {/* Today's meals */}
-        <div className="bg-card border border-border p-5 rounded-2xl shadow-sm flex items-start gap-4">
-          <div className="h-12 w-12 rounded-xl bg-violet-100 dark:bg-violet-950/50 flex items-center justify-center text-primary flex-shrink-0">
-            <Utensils className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="text-xs text-muted-foreground font-semibold block">Today's Meals Status</span>
-            <div className="mt-2 space-y-1">
-              <div className="flex items-center gap-1.5 text-sm font-bold">
-                <span className="text-muted-foreground text-xs font-semibold">Lunch:</span>
-                <span className={`capitalize text-xs ${
-                  data.todayMeal.morningMeal === "none" ? "text-muted-foreground" : "text-primary"
-                }`}>
-                  {data.todayMeal.morningMeal}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 text-sm font-bold">
-                <span className="text-muted-foreground text-xs font-semibold">Dinner:</span>
-                <span className={`capitalize text-xs ${
-                  data.todayMeal.nightMeal === "none" ? "text-muted-foreground" : "text-primary"
-                }`}>
-                  {data.todayMeal.nightMeal}
-                </span>
-              </div>
-            </div>
-            {data.todayMeal.notes && (
-              <span className="text-[10px] text-muted-foreground font-semibold block mt-1.5">
-                Note: {data.todayMeal.notes}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Holiday alert or Leaf */}
-        <div className="bg-card border border-border p-5 rounded-2xl shadow-sm flex items-start gap-4">
-          <div className="h-12 w-12 rounded-xl bg-amber-100 dark:bg-amber-950/50 flex items-center justify-center text-amber-600 flex-shrink-0">
-            <CalendarDays className="h-5 w-5" />
-          </div>
-          <div className="min-w-0 flex-grow">
-            <span className="text-xs text-muted-foreground font-semibold block">Today's Holiday Status</span>
-            {data.todayHoliday ? (
-              <div className="mt-1">
-                <span className="text-sm font-extrabold text-amber-600 block leading-tight">
-                  Mess Closed / On Leave
-                </span>
-                <span className="text-xs text-muted-foreground block truncate mt-0.5">
-                  Reason: {data.todayHoliday.reason}
-                </span>
-              </div>
-            ) : (
-              <span className="text-sm font-extrabold text-muted-foreground block mt-1">
-                No holidays. Mess open!
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Outstanding bill */}
-        <div className="bg-card border border-border p-5 rounded-2xl shadow-sm flex items-start gap-4">
-          <div className="h-12 w-12 rounded-xl bg-rose-100 dark:bg-rose-950/50 flex items-center justify-center text-rose-600 flex-shrink-0">
-            <CircleDollarSign className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="text-xs text-muted-foreground font-semibold block">Amount Due (Baki)</span>
-            <span className="text-2xl font-bold block text-rose-600 mt-1">₹{data.outstandingAmount}</span>
-            <Link href="/customer/bills" className="text-[10px] text-primary hover:underline font-semibold uppercase mt-1 block">
-              View Bills &rarr;
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className="daily-summary flex flex-col justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-bold">Total due (baki)</h2>
+            <Link href="/customer/bills" className="flex items-center gap-1 text-sm font-semibold text-[#ffda8d] hover:underline">
+              All bills <ChevronRight size={16} />
             </Link>
           </div>
-        </div>
+          <strong className="text-4xl tracking-tight tabular-nums">{money(data.outstandingAmount)}</strong>
+          {data.advanceBalance > 0 && <p className="text-sm">
+            Advance left for your next bill <strong className="ml-1 text-[#ffda8d]">{money(data.advanceBalance)}</strong>
+          </p>}
+          <Link href="/customer/payments" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#fff6e5] px-4 text-sm font-bold text-[#164735] hover:bg-white">
+            Pay by UPI <ArrowRight size={17} />
+          </Link>
+        </section>
 
-        {/* Available Credit */}
-        {data.advanceBalance > 0 && (
-          <div className="bg-card border border-border p-5 rounded-2xl shadow-sm flex items-start gap-4">
-            <div className="h-12 w-12 rounded-xl bg-indigo-100 dark:bg-indigo-950/50 flex items-center justify-center text-indigo-600 flex-shrink-0">
-              <IndianRupee className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="text-xs text-muted-foreground font-semibold block">Advance Left</span>
-              <span className="text-2xl font-bold block text-indigo-600 mt-1">₹{data.advanceBalance}</span>
-              <span className="text-[10px] text-muted-foreground font-semibold mt-1 block">
-                This amount will be used for your next bill.
-              </span>
-            </div>
+        <section className="surface flex flex-col justify-between gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-bold">Today’s meals</h2>
+            <Link href="/customer/meals" className="flex items-center gap-1.5 text-sm font-bold text-primary hover:underline">
+              <CalendarDays size={16} /> Calendar
+            </Link>
           </div>
-        )}
+          <div className="grid grid-cols-2 divide-x divide-border">
+            {[
+              { name: "Lunch", icon: Sun, size: data.todayMeal.morningMeal },
+              { name: "Dinner", icon: Moon, size: data.todayMeal.nightMeal },
+            ].map(({ name, icon: Icon, size }) => (
+              <div key={name} className="space-y-1 last:pl-4">
+                <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                  <Icon size={19} className={name === "Lunch" ? "text-amber-600" : "text-leaf"} /> {name}
+                </span>
+                <p className="font-bold capitalize">{size === "none" ? "No entry" : size + " tiffin"}</p>
+              </div>
+            ))}
+          </div>
+          {data.todayMeal.notes && <p className="wrap-anywhere text-sm text-muted-foreground">{data.todayMeal.notes}</p>}
+          {data.todayHoliday
+            ? <p className="rounded-xl bg-accent p-3 text-sm font-bold text-accent-foreground">Closed or on leave · {data.todayHoliday.reason}</p>
+            : <p className="flex items-center gap-2 text-sm font-semibold text-leaf"><span className="size-2 rounded-full bg-emerald-600" /> Mess open today</p>}
+        </section>
+      </div>
+
+      {bill && bill.paymentStatus !== "paid" && (
+        <section className="surface flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="flex items-center gap-2 font-bold"><ReceiptText size={19} className="text-primary" /> Latest bill · {bill.billNumber}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {formatBillingPeriod(bill.billingPeriodStart, bill.billingPeriodEnd, "mediumDate")} · <span className="capitalize">{bill.paymentStatus.replace("_", " ")}</span>
+            </p>
+            <p className="mt-2 text-sm">Due on this bill <strong>{money(bill.finalTotal - bill.amountPaid)}</strong></p>
+          </div>
+          <Link href={`/customer/bills/${bill._id}`} className="action text-sm">View &amp; pay bill <ArrowRight size={17} /></Link>
+        </section>
+      )}
+
+      <div className="grid items-start gap-5 xl:grid-cols-[1.5fr_1fr]">
+        <section className="surface">
+          <h2 className="mb-2 flex items-center gap-2 font-bold"><Clock size={19} className="text-primary" /> Recent payments</h2>
+          {!data.recentPayments.length && <p className="py-4 text-sm text-muted-foreground">No payments yet.</p>}
+          <ul className="divide-y divide-border">
+            {data.recentPayments.map(p => (
+              <li key={p._id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                <div className="min-w-0">
+                  <p className="font-bold">{new Date(p.paymentDate).toLocaleDateString("en-IN", { dateStyle: "medium" })} · <span className="uppercase">{p.paymentMode.replace("_", " ")}</span></p>
+                  <p className="wrap-anywhere text-muted-foreground">{p.billId?.billNumber || p.transactionReference || (p.billId ? "Bill payment" : "Advance")}</p>
+                </div>
+                <strong className="text-leaf">{money(p.amount)}</strong>
+              </li>
+            ))}
+          </ul>
+          <Link href="/customer/payments" className="inline-flex min-h-10 items-center gap-1 text-sm font-bold text-primary">Payment history <ArrowRight size={16} /></Link>
+        </section>
+        <UpiPaymentCard />
       </div>
 
       <MonthlyActivityCharts months={data.monthlyActivity} />
 
-      {/* Main layouts: left = menu & payments, right = upi qr */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Active menu & recent payments */}
-        <div className="lg:col-span-8 space-y-6">
-          {/* Active menu items */}
-          <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-4">
-            <h3 className="font-bold text-base flex items-center gap-2">
-              <Utensils className="h-5 w-5 text-primary" />
-              <span>Menu & Rates</span>
-            </h3>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {data.menuItems.map((item) => (
-                <div key={item._id} className="p-3.5 bg-muted/40 border border-border rounded-xl flex items-center justify-between">
-                  <div>
-                    <span className="font-bold text-sm block">{item.name}</span>
-                    <span className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider block mt-0.5">
-                      {item.category}
-                    </span>
-                  </div>
-                  <span className="text-emerald-600 font-extrabold text-sm">₹{item.price}</span>
-                </div>
-              ))}
+      <section className="surface">
+        <h2 className="mb-3 flex items-center gap-2 font-bold"><Utensils size={19} className="text-primary" /> Menu &amp; rates</h2>
+        <dl className="grid gap-x-8 sm:grid-cols-2">
+          {data.menuItems.map(item => (
+            <div key={item._id} className="flex items-center justify-between gap-3 border-t border-border py-3 text-sm">
+              <dt className="font-bold">{item.name}<span className="block text-xs font-medium text-muted-foreground">{item.category}</span></dt>
+              <dd className="font-bold text-leaf">{money(item.price)}</dd>
             </div>
-          </div>
-
-          {/* Recent payments */}
-          <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-4">
-            <h3 className="font-bold text-base flex items-center gap-2">
-              <Clock className="h-5 w-5 text-zinc-500" />
-              <span>Recent Payments</span>
-            </h3>
-
-            {data.recentPayments.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-4 text-center">No payments yet.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm font-medium">
-                  <thead>
-                    <tr className="border-b border-border text-muted-foreground text-xs font-bold uppercase">
-                      <th className="pb-2">Date</th>
-                      <th className="pb-2">Amount Paid</th>
-                      <th className="pb-2">Method</th>
-                      <th className="pb-2">Bill / Payment ID</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {data.recentPayments.map((p) => (
-                      <tr key={p._id} className="hover:bg-muted/10 transition">
-                        <td className="py-3 text-xs">{new Date(p.paymentDate).toLocaleDateString()}</td>
-                        <td className="py-3 text-xs text-emerald-600 font-bold">₹{p.amount}</td>
-                        <td className="py-3 text-xs uppercase">{p.paymentMode}</td>
-                        <td className="py-3 text-[11px] text-muted-foreground">
-                          {p.billId ? `Linked: ${p.billId.billNumber}` : p.transactionReference || "Advance"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <UpiPaymentCard className="self-start lg:col-span-4" />
-      </div>
+          ))}
+        </dl>
+        {!data.menuItems.length && <p className="text-sm text-muted-foreground">Ask the mess owner for today’s rates.</p>}
+      </section>
     </div>
   );
 }

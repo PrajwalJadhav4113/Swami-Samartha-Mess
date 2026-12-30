@@ -1,11 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useTheme } from "@/components/ui/ThemeProvider";
-import { UtensilsCrossed, Phone, MapPin, Award, Calendar, CreditCard, ChevronRight, Moon, Sun, ArrowRight, ArrowDown } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChefHat, ChevronDown, MapPin, Phone, ReceiptText, Store, UserRound, Utensils, Wallet } from "lucide-react";
 import useSWR from "swr";
-import { MessLogo } from "@/components/MessLogo";
+import { Brand, Flower } from "@/components/Brand";
+import { ThemeButton } from "@/components/ThemeButton";
 import { useBusinessSettings } from "@/lib/useBusinessSettings";
+import styles from "./home.module.css";
 
 type Rate = { name: string; category: string; price: number };
 
@@ -14,8 +16,8 @@ function RateList({ items }: { items: Rate[] }) {
     <dl className="divide-y divide-border">
       {items.map(({ name, price }) => (
         <div key={name} className="flex items-baseline justify-between gap-4 py-3">
-          <dt className="break-words font-medium">{name}</dt>
-          <dd className="font-bold tabular-nums">₹{price.toLocaleString("en-IN")}</dd>
+          <dt className="wrap-anywhere font-medium">{name}</dt>
+          <dd className="font-bold text-leaf tabular-nums">₹{price.toLocaleString("en-IN")}</dd>
         </div>
       ))}
     </dl>
@@ -23,7 +25,6 @@ function RateList({ items }: { items: Rate[] }) {
 }
 
 export default function LandingPage() {
-  const { theme, toggleTheme } = useTheme();
   const { data: mess, isLoading: loadingMess } = useBusinessSettings(true);
   const { data: rates = [], isLoading, error, mutate } = useSWR<Rate[]>("/api/owner/menu?view=rates", async (url: string) => {
     const response = await fetch(url);
@@ -34,180 +35,134 @@ export default function LandingPage() {
   const extras = rates.filter(item => item.category !== "Tiffin");
   const startingRate = tiffins.length ? Math.min(...tiffins.map(item => item.price)) : null;
   const phone = mess?.contactNumber?.replace(/[^+\d]/g, "");
-  const name = mess?.messName || "Tiffin & Mess";
+  const name = mess?.messName || "Swami Samarth Mess";
+
 
   return (
-    <div className="relative min-h-screen overflow-hidden flex flex-col justify-between bg-background text-foreground transition-colors duration-300">
-      {/* Background soft lighting blobs */}
-      <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-primary/10 blur-[130px] pointer-events-none" />
-      <div className="absolute bottom-[-15%] right-[-15%] w-[50%] h-[50%] rounded-full bg-amber-500/10 blur-[130px] pointer-events-none" />
-
-      {/* Header / Navbar */}
-      <header className="sticky top-0 z-40 w-full bg-background/70 backdrop-blur-md border-b border-border transition-colors duration-300">
-        <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-          <MessLogo mess={mess} className="h-16 w-48 max-w-[65%] text-xl" />
-
-          <div className="flex items-center gap-4">
-            <button
-              onClick={toggleTheme}
-              className="p-2.5 rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted transition duration-200 cursor-pointer"
-              aria-label="Switch light or dark mode"
-            >
-              {theme === "light" ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
-            </button>
+    <div id="home" className={styles.home}>
+      <header className="border-b border-border">
+        <div className={`${styles.wrap} flex min-h-18 items-center justify-between gap-3 py-2 md:min-h-21`}>
+          <Link href="/" className="inline-flex min-w-0" aria-label={name}><Brand mess={mess} /></Link>
+          <nav aria-label="Main" className="hidden items-center gap-10 text-[15px] font-semibold md:flex">
+            <a href="#home" className={styles.current}>Home</a>
+            <a href="#rates" className="hover:text-primary">Menu &amp; rates</a>
+            <a href="#contact" className="hover:text-primary">Contact</a>
+          </nav>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+            <ThemeButton />
+            <a className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-[#164936] px-3 font-bold text-white transition-colors hover:bg-[#246349] sm:px-5 dark:bg-leaf dark:text-background"
+              href={phone ? `tel:${phone}` : "#contact"} aria-label={phone ? "Call mess" : "Contact mess"}>
+              <Phone size={17} /><span className="hidden sm:inline">{phone ? "Call mess" : "Contact us"}</span>
+            </a>
           </div>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <main className="flex-grow flex items-center justify-center py-20 px-6 max-w-7xl mx-auto w-full">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center w-full">
-          {/* Hero Left Content */}
-          <div className="lg:col-span-6 flex flex-col items-start gap-8">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 text-primary text-xs font-bold border border-primary/20 animate-fade-in">
-              <Award className="h-4 w-4" />
-              <span>Daily Tiffin & Bills</span>
+      <main>
+        <section className={`${styles.wrap} ${styles.hero}`}>
+          <div className={styles.intro}>
+            <div className={styles.welcome}>
+              <Flower className="size-5" /> Namaste <span lang="hi">नमस्ते</span>
             </div>
-            
-            <div className="space-y-4">
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.08] text-balance">
-                Keep your <span className="bg-gradient-to-r from-primary to-amber-500 bg-clip-text text-transparent">Mess Hisaab</span> in one place.
-              </h1>
-              <p className="text-lg text-muted-foreground font-medium leading-relaxed max-w-xl">
-                Enter lunch, dinner and extra items each day. Mark holidays, make bills and check who has paid.
-              </p>
-            </div>
-
-            {/* Quick CTAs */}
-            <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
-              <Link
-                href="/login?role=owner"
-                className="group inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary/95 text-white font-bold px-8 py-4 rounded-2xl hover-lift shadow-lg shadow-primary/20 transition-all duration-200"
-              >
-                <span>Owner Login</span>
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            <h1>Daily tiffin.<br />
+              <em>Easy hisaab.
+                <svg viewBox="0 0 250 19" aria-hidden="true">
+                  <path d="M3 14Q88 -6 239 6Q256 9 244 11Q112 5 5 18Q-3 19 3 14" fill="currentColor" />
+                </svg>
+              </em>
+            </h1>
+            <p>Keep track of lunch, dinner, monthly bills and payments in one place.</p>
+            <div className={styles.actions}>
+              <Link href="/login?role=customer" className="action">
+                <UserRound size={20} /> Customer login <ArrowRight size={17} className="hidden sm:block" />
               </Link>
-              <Link
-                href="/login?role=customer"
-                className="inline-flex items-center justify-center gap-2 border border-border bg-card hover:bg-muted font-bold px-8 py-4 rounded-2xl hover-lift transition-all duration-200"
-              >
-                <span>Customer Login</span>
-                <ChevronRight className="h-4 w-4" />
+              <Link href="/login?role=owner" className="action border border-leaf bg-transparent text-leaf hover:bg-leaf/5">
+                <Store size={20} /> Owner login
               </Link>
             </div>
+            <div className="mt-4 text-sm text-muted-foreground sm:mt-5 sm:text-[15px]">
+              New customer? <Link href="/register" className="inline-flex min-h-9 items-center gap-1 font-bold text-primary hover:underline">Register here <ArrowUpRight size={16} /></Link>
+            </div>
+          </div>
 
-            <a href="#mess-details" className="inline-flex items-center gap-2 font-semibold hover:underline underline-offset-4">
-              See rates and contact details <ArrowDown className="size-4 text-primary" />
+          <div className={styles.dish}>
+            <Image src="/thali.webp" alt="Indian thali with chapatis, rice, dal, sabzi, paneer and raita"
+              width={1254} height={1254} preload sizes="(min-width: 1280px) 495px, (min-width: 800px) 39vw, 70vw" />
+            <svg className={styles.sprig} viewBox="0 0 100 112" fill="currentColor" aria-hidden="true">
+              <path d="M10 105Q31 45 90 11" stroke="currentColor" strokeWidth="3" fill="none" />
+              <path d="M65 28Q65 8 97 4Q93 25 65 28M50 41Q34 20 58 1Q63 22 50 41M49 42Q72 20 95 35Q80 52 49 42M30 64Q12 42 31 18Q43 40 30 64M28 68Q49 42 77 56Q62 74 28 68M16 89Q-4 77 4 47Q23 66 16 89M13 97Q31 68 61 81Q49 100 13 97" />
+            </svg>
+            <svg className={styles.chilli} viewBox="0 0 100 96" aria-hidden="true">
+              <path d="M7 93Q53 68 63 27Q66 10 85 26Q89 60 34 85Q21 91 7 93" fill="#ce4722" />
+              <path d="M60 37Q51 62 27 78" stroke="#ffbd69" strokeWidth="2.8" strokeLinecap="round" fill="none"/>
+              <path d="M62 27Q61 14 75 17Q76 7 89 1L94 5Q82 7 80 20Q91 22 86 35L78 27L72 32L70 25Z" fill="currentColor" />
+            </svg>
+            <Flower className={styles.bloom} />
+            <a className={styles.stamp} href="#rates">
+              {startingRate !== null ? <>
+                <span>Tiffins from</span>
+                <strong>₹{startingRate.toLocaleString("en-IN")}</strong>
+              </> : <><ChefHat size={27} /><span>Menu &amp; rates</span></>}
+              <ChevronDown size={17} />
             </a>
           </div>
+        </section>
 
-          {/* Hero Right Visual Column */}
-          <div className="lg:col-span-6 relative w-full flex items-center justify-center">
-            {/* Background glowing decorations */}
-            <div className="absolute inset-0 bg-gradient-to-tr from-primary to-amber-500 blur-3xl opacity-15 rounded-full pointer-events-none" />
-            
-            {/* Visual Container */}
-            <div className="relative w-full max-w-lg aspect-square bg-card border border-border rounded-[32px] overflow-hidden shadow-2xl p-4 flex flex-col justify-between hover-lift group transition-all duration-300">
-              
-              {/* Premium Image Header */}
-              <div className="relative flex-grow rounded-2xl overflow-hidden mb-4 border border-border/40 shadow-inner">
-                <img 
-                  src="/hero_thali.jpg" 
-                  alt="Delicious Indian Home Cooked Meal Thali" 
-                  className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500"
-                />
-                
-                {/* Floating Badges */}
-                <span className="absolute top-4 left-4 text-xs font-extrabold px-3 py-1.5 rounded-xl bg-background/90 backdrop-blur-md border border-border text-foreground shadow flex items-center gap-1.5">
-                  <UtensilsCrossed className="h-3.5 w-3.5 text-primary" />
-                  <span>Fresh Home Food</span>
-                </span>
-                
+        <div className={styles.benefits}>
+          <div className={styles.wrap}>
+            {[
+              { icon: Utensils, title: "Daily tiffins", note: "Lunch, dinner & extras" },
+              { icon: ReceiptText, title: "Monthly bills", note: "Meal-wise charges" },
+              { icon: Wallet, title: "Payments", note: "UPI, cash & bank" },
+            ].map(({ icon: Icon, title, note }) => (
+              <div key={title}>
+                <span><Icon strokeWidth={1.8} /></span>
+                <div><h2>{title}</h2><p>{note}</p></div>
               </div>
-
-              <div className="space-y-4 px-2">
-                <div className="flex justify-between gap-4 items-center">
-                  <h3 className="font-extrabold text-lg text-foreground">{name}</h3>
-                  {startingRate !== null && (
-                    <div className="text-right shrink-0">
-                      <span className="text-[10px] text-muted-foreground block font-bold uppercase tracking-wider">Tiffins from</span>
-                      <span className="text-xl font-black text-primary">₹{startingRate.toLocaleString("en-IN")}</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex justify-between items-center border-t border-border pt-4 text-xs text-muted-foreground font-semibold">
-                  <span className="flex items-center gap-1.5">
-                    <Calendar className="h-4 w-4 text-primary" />
-                    <span>Daily tiffin entry</span>
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <CreditCard className="h-4 w-4 text-primary" />
-                    <span>UPI, Cash, Bank</span>
-                  </span>
-                </div>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
-      </main>
 
-      <section id="mess-details" className="relative scroll-mt-20 border-t border-border bg-muted/30 px-6 py-14 sm:py-20">
-        <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[2fr_3fr] lg:gap-16">
-          <div>
-            <h2 className="text-3xl font-black tracking-tight">Contact Us</h2>
-            <p className="mt-2 text-lg font-semibold text-muted-foreground">{name}</p>
-            <div className="mt-7 flex gap-4">
-              <Phone className="mt-1 size-5 shrink-0 text-primary" />
-              <div>
-                <h3 className="text-sm font-semibold text-muted-foreground">Phone Number</h3>
-                {phone ? (
-                  <a className="mt-1 block text-xl font-bold hover:underline" href={`tel:${phone}`}>
-                    {mess?.contactNumber.replace(/^(\d{5})(\d{5})$/, "$1 $2")}
-                  </a>
-                ) : <p>{loadingMess ? "Loading…" : "Phone number unavailable"}</p>}
-              </div>
-            </div>
-            <div className="mt-6 flex gap-4">
-              <MapPin className="mt-1 size-5 shrink-0 text-primary" />
-              <div>
-                <h3 className="text-sm font-semibold text-muted-foreground">Mess Address</h3>
-                <address className="mt-1 whitespace-pre-line break-words text-lg font-semibold not-italic">
-                  {mess?.address || (loadingMess ? "Loading…" : "Address unavailable")}
-                </address>
-                {mess?.address && (
-                  <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mess.address)}`}
-                    target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-sm font-bold hover:underline">
-                    Open in Google Maps <ArrowRight className="size-4 text-primary" />
-                  </a>
-                )}
-              </div>
-            </div>
-          </div>
-          <div className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
-            <h2 className="text-2xl font-extrabold tracking-tight">Mess Rates</h2>
-            {isLoading ? <p className="mt-4">Loading rates…</p> : error ? (
-              <p className="mt-4">Could not load rates. <button className="underline" onClick={() => mutate()}>Try again</button></p>
-            ) : rates.length === 0 ? <p className="mt-4">Please contact the mess for rates.</p> : (
-              <div className={`mt-5 grid gap-6 ${tiffins.length && extras.length ? "sm:grid-cols-2 sm:gap-10" : ""}`}>
+        <div id="mess-details" className={`${styles.wrap} grid gap-10 py-12 md:grid-cols-[1.6fr_1fr] md:gap-12 md:py-18`}>
+          <section id="rates">
+            <h2 className="page-heading flex items-center gap-3">Menu &amp; rates <Flower className="size-6 text-primary" /></h2>
+            {isLoading ? <p className="mt-5" role="status">Loading rates…</p> : error ? (
+              <p className="mt-5">Couldn’t load rates. <button className="font-bold text-primary underline" onClick={() => mutate()}>Try again</button></p>
+            ) : rates.length === 0 ? <p className="mt-5">Please contact the mess for rates.</p> : (
+              <div className={`mt-6 grid gap-5 ${tiffins.length && extras.length ? "sm:grid-cols-2 sm:gap-8" : ""}`}>
                 {tiffins.length > 0 && <div>
-                  <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Tiffins</h3>
-                  <RateList items={tiffins} />
+                  <h3 className={styles.subheading}>Tiffins</h3><RateList items={tiffins} />
                 </div>}
                 {extras.length > 0 && <div>
-                  <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Extra Items</h3>
-                  <RateList items={extras} />
+                  <h3 className={styles.subheading}>Extra items</h3><RateList items={extras} />
                 </div>}
               </div>
             )}
-          </div>
+          </section>
+          <section id="contact" className="min-w-0 md:border-l md:border-border md:pl-10">
+            <h2 className="page-heading">Contact us</h2>
+            <h3 className={`${styles.subheading} mt-6 wrap-anywhere`}>{name}</h3>
+            <div className="mt-4 flex items-center gap-3 font-bold">
+              <Phone size={19} className="shrink-0 text-primary" />
+              {phone ? <a href={`tel:${phone}`} className="hover:underline">{mess?.contactNumber.replace(/^(\d{5})(\d{5})$/, "$1 $2")}</a>
+                : <p>{loadingMess ? "Loading…" : "Phone number unavailable"}</p>}
+            </div>
+            <div className="mt-4 flex items-start gap-3">
+              <MapPin size={20} className="mt-0.5 shrink-0 text-primary" />
+              <div>
+                <address className="whitespace-pre-line wrap-anywhere not-italic">
+                  {mess?.address || (loadingMess ? "Loading…" : "Address unavailable")}
+                </address>
+                {mess?.address && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mess.address)}`}
+                  target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-10 items-center gap-1 text-sm font-bold text-leaf hover:underline">
+                  Open in Google Maps <ArrowUpRight size={16} />
+                </a>}
+              </div>
+            </div>
+          </section>
         </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="border-t border-border py-8 text-center text-xs text-muted-foreground bg-background transition-colors duration-300">
-        <p className="font-medium">&copy; {new Date().getFullYear()} {name}</p>
-      </footer>
+      </main>
+      <footer className="border-t border-border py-6 text-center text-sm text-muted-foreground">© {new Date().getFullYear()} {name}</footer>
     </div>
   );
 }

@@ -314,10 +314,10 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
       } else {
         const mealParts: string[] = [];
         if (record.morningMeal !== "none") {
-          mealParts.push(`Morning: ${record.morningMeal === "full" ? "Full" : "Half"} (Rs. ${record.morningPrice})`);
+          mealParts.push(`Lunch: ${record.morningMeal === "full" ? "Full" : "Half"} (Rs. ${record.morningPrice})`);
         }
         if (record.nightMeal !== "none") {
-          mealParts.push(`Night: ${record.nightMeal === "full" ? "Full" : "Half"} (Rs. ${record.nightPrice})`);
+          mealParts.push(`Dinner: ${record.nightMeal === "full" ? "Full" : "Half"} (Rs. ${record.nightPrice})`);
         }
         mealsText = mealParts.join("\n") || "No meals";
       }
@@ -491,7 +491,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
             <button
               onClick={() => handleUpdateStatus("paid")}
               disabled={settling}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg hover-lift transition cursor-pointer shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3 min-h-11 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg hover-lift transition cursor-pointer shadow-sm"
             >
               {settling ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -504,7 +504,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
             <button
               onClick={() => handleUpdateStatus("pending")}
               disabled={settling}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg hover-lift transition cursor-pointer shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3 min-h-11 py-1.5 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg hover-lift transition cursor-pointer shadow-sm"
             >
               {settling ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -545,7 +545,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
           </button>
           <button
             onClick={handleDownloadPDF}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary/95 text-white text-xs font-semibold rounded-lg hover-lift transition cursor-pointer shadow-sm"
+            className="inline-flex items-center gap-1.5 px-3 min-h-11 py-1.5 bg-primary hover:bg-primary/95 text-white text-sm font-semibold rounded-lg hover-lift transition cursor-pointer shadow-sm"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Download PDF</span>
@@ -740,7 +740,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
           </div>
 
           {/* Adjustments: Discount, Advance, Previous balance */}
-          <div className="grid grid-cols-3 gap-4 border-t border-border pt-4">
+          <div className="grid sm:grid-cols-3 gap-4 border-t border-border pt-4">
             <div>
               <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">Discount (₹)</label>
               <input
@@ -840,7 +840,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
           </div>
         </form>
       ) : (
-        <div className="print-card bg-card border border-border rounded-3xl p-8 md:p-12 shadow-md space-y-8 relative overflow-hidden">
+        <div className="print-card bg-card border border-border rounded-2xl p-4 sm:p-8 md:p-12 shadow-sm space-y-5 sm:space-y-8 wrap-anywhere relative overflow-hidden">
         {/* Decorative corner seal */}
         <div className="absolute top-0 right-0 w-24 h-24 overflow-hidden pointer-events-none no-print">
           <div className={`absolute top-4 right-[-30px] rotate-45 text-center text-[10px] font-extrabold uppercase py-1 w-32 shadow-sm ${
@@ -855,7 +855,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
         {/* Brand Header */}
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 border-b border-border pb-6">
           <div>
-            <h2 className="text-xl md:text-2xl font-extrabold tracking-tight">
+            <h2 className="pr-12 font-display text-xl md:text-2xl font-bold tracking-tight">
               {settings?.messName || "Swami Samartha Mess"}
             </h2>
             <p className="text-xs text-muted-foreground mt-1 max-w-sm">
@@ -894,7 +894,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
         </div>
 
         {/* Customer & Period Block */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-muted/40 border border-border p-5 rounded-2xl">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-muted/40 border border-border p-4 rounded-2xl">
           <div>
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
               Billed To:
@@ -920,7 +920,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
         <div className="space-y-4">
           <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily Tiffin Details</h3>
           <div className="border border-border rounded-xl overflow-hidden overflow-x-auto">
-            <table className="w-full text-left text-xs md:text-sm font-medium min-w-[500px]">
+            <table className="record-list w-full text-left text-xs md:text-sm font-medium">
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-muted-foreground text-[10px] font-bold uppercase">
                   <th className="px-5 py-3">Date & Day</th>
@@ -946,10 +946,10 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
                       key={`day-${idx}`} 
                       className={`hover:bg-muted/10 transition ${record.isHoliday ? "bg-zinc-50/50 dark:bg-zinc-900/30 text-muted-foreground" : ""}`}
                     >
-                      <td className="px-5 py-3.5 font-bold whitespace-nowrap">
+                      <td data-label="Date" className="px-5 py-3.5 font-bold whitespace-nowrap">
                         {formattedDate} ({shortDay})
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td data-label="Tiffins" className="px-5 py-3.5">
                         {record.isHoliday ? (
                           <span className="text-[10px] bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 px-2 py-0.5 rounded font-bold uppercase tracking-wide">
                             Holiday: {record.holidayReason || "Mess Closed"}
@@ -958,19 +958,19 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
                           <div className="space-y-0.5">
                             {record.morningMeal !== "none" && (
                               <div className="text-xs">
-                                <span className="font-bold">Morning:</span> {record.morningMeal === "full" ? "Full" : "Half"} (₹{record.morningPrice})
+                                <span className="font-bold">Lunch:</span> {record.morningMeal === "full" ? "Full" : "Half"} (₹{record.morningPrice})
                               </div>
                             )}
                             {record.nightMeal !== "none" && (
                               <div className="text-xs">
-                                <span className="font-bold">Night:</span> {record.nightMeal === "full" ? "Full" : "Half"} (₹{record.nightPrice})
+                                <span className="font-bold">Dinner:</span> {record.nightMeal === "full" ? "Full" : "Half"} (₹{record.nightPrice})
                               </div>
                             )}
-                            {!hasMeals && <span className="text-xs text-muted-foreground/60 italic">No meals</span>}
+                            {!hasMeals && <span className="text-xs text-muted-foreground italic">No meals</span>}
                           </div>
                         )}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td data-label="Extras" className="px-5 py-3.5">
                         {hasExtras ? (
                           <div className="space-y-0.5">
                             {record.extras.map((extra, eIdx) => (
@@ -980,10 +980,10 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
                             ))}
                           </div>
                         ) : (
-                          <span className="text-xs text-muted-foreground/60 italic">-</span>
+                          <span className="text-xs text-muted-foreground italic">-</span>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-right font-extrabold whitespace-nowrap">
+                      <td data-label="Day total" className="px-5 py-3.5 text-right font-extrabold whitespace-nowrap">
                         ₹{record.totalPrice}
                       </td>
                     </tr>

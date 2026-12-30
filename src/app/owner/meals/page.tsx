@@ -229,20 +229,20 @@ export default function DailyMealsEntry() {
       {/* Title Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Daily Tiffin Entry</h2>
+          <h2 className="text-2xl font-bold tracking-tight">Daily tiffin entry</h2>
           <p className="text-sm text-muted-foreground">
-            Choose the date and enter lunch, dinner and extras. Entries are saved automatically.
+            Choose a date and mark each tiffin. Changes save automatically.
           </p>
         </div>
 
         {/* Date and Save indicators */}
-        <div className="flex items-center gap-3 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
           {/* Autosave badge indicator */}
           <div className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-border bg-card">
             {saveStatus === "saved" && (
               <>
                 <CheckCircle className="h-4 w-4 text-emerald-500" />
-                <span className="text-emerald-600 dark:text-emerald-400">All Saved</span>
+                <span className="text-emerald-600 dark:text-emerald-400">Saved</span>
               </>
             )}
             {saveStatus === "saving" && (
@@ -254,13 +254,13 @@ export default function DailyMealsEntry() {
             {saveStatus === "unsaved" && (
               <>
                 <RefreshCw className="h-4 w-4 text-amber-500 animate-spin" />
-                <span className="text-amber-600">Not Saved Yet</span>
+                <span className="text-amber-600">Not saved yet</span>
               </>
             )}
             {saveStatus === "error" && (
               <>
                 <AlertCircle className="h-4 w-4 text-rose-500 animate-bounce" />
-                <span className="text-rose-600">Could Not Save</span>
+                <span className="text-rose-600">Save failed</span>
               </>
             )}
           </div>
@@ -270,26 +270,26 @@ export default function DailyMealsEntry() {
             className="inline-flex items-center gap-1.5 bg-primary hover:bg-primary/95 text-white font-semibold text-xs px-3 py-1.5 rounded-lg hover-lift shadow transition cursor-pointer"
           >
             <Save className="h-4 w-4" />
-            <span>Save Now</span>
+            <span>Save now</span>
           </button>
         </div>
       </div>
 
       {/* Date selector and search filter bar */}
-      <div className="flex flex-col sm:flex-row gap-4">
+      <div className="grid grid-cols-1 min-[375px]:grid-cols-2 gap-2.5 sm:flex sm:flex-row">
         <div className="relative w-full sm:w-48 flex-shrink-0">
           <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-muted-foreground pointer-events-none">
             <Calendar className="h-4 w-4" />
           </span>
           <input
-            type="date"
+            type="date" aria-label="Entry date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="w-full pl-9 pr-3 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold focus:outline-none focus:border-primary/20 cursor-pointer"
+            className="w-full pl-8 pr-1 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold focus:outline-none focus:border-primary/20 cursor-pointer"
           />
         </div>
 
-        <div className="relative flex-grow">
+        <div className="relative order-first min-[375px]:col-span-2 sm:order-none flex-grow">
           <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-muted-foreground">
             <Search className="h-4 w-4" />
           </span>
@@ -297,7 +297,7 @@ export default function DailyMealsEntry() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by customer name..."
+            aria-label="Search customers" placeholder="Search by customer name"
             className="w-full pl-9 pr-4 py-2.5 bg-card border border-border rounded-xl focus:border-primary/20 focus:outline-none transition text-sm font-medium"
           />
         </div>
@@ -307,13 +307,13 @@ export default function DailyMealsEntry() {
             <Filter className="h-3.5 w-3.5" />
           </span>
           <select
-            value={mealFilter}
+            aria-label="Filter entries" value={mealFilter}
             onChange={(e) => setMealFilter(e.target.value as any)}
-            className="w-full pl-8.5 pr-8 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold focus:outline-none focus:border-primary/20 appearance-none cursor-pointer"
+            className="w-full pl-8 pr-1 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold focus:outline-none focus:border-primary/20 appearance-none cursor-pointer"
           >
             <option value="all">All Tiffins</option>
-            <option value="remaining">Pending Entries</option>
-            <option value="done">Completed Entries</option>
+            <option value="remaining">Pending</option>
+            <option value="done">Completed</option>
           </select>
         </div>
       </div>
@@ -335,23 +335,23 @@ export default function DailyMealsEntry() {
       ) : (
         <>
           {/* Desktop view */}
-          <div className="hidden md:block bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+          <div className="hidden xl:block bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
             <div className={`overflow-x-auto transition-all duration-200 ${activeExtrasPopover ? "min-h-[340px]" : ""}`}>
               <table className="w-full text-left text-sm whitespace-nowrap">
                 <thead>
                   <tr className="border-b border-border bg-muted/30 text-muted-foreground text-xs font-bold uppercase">
-                    <th className="px-6 py-4 w-1/4">Customer Name</th>
-                    <th className="px-6 py-4 text-center">Lunch</th>
-                    <th className="px-6 py-4 text-center">Dinner</th>
-                    <th className="px-6 py-4">Extra Items</th>
-                    <th className="px-6 py-4">Notes</th>
+                    <th className="px-3 py-4 w-1/4">Customer Name</th>
+                    <th className="px-3 py-4 text-center">Lunch</th>
+                    <th className="px-3 py-4 text-center">Dinner</th>
+                    <th className="px-3 py-4">Extra Items</th>
+                    <th className="px-3 py-4">Notes</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border font-medium">
                   {filteredRecords.map((rec) => (
                     <tr key={rec.customerId} className="hover:bg-muted/10 transition align-top">
                       {/* Customer Name */}
-                      <td className="px-6 py-4.5">
+                      <td className="px-3 py-4.5">
                         <div className="flex items-center gap-2">
                           {rec.pricingType === "special" && (
                             <span className="text-amber-500 font-extrabold" title="Special Customer">⭐</span>
@@ -373,13 +373,13 @@ export default function DailyMealsEntry() {
                       </td>
 
                       {/* Morning Meal choices */}
-                      <td className="px-6 py-4.5 text-center">
+                      <td className="px-3 py-4.5 text-center">
                         <div className="inline-grid grid-cols-3 p-1 bg-muted/40 rounded-xl border border-border/60 gap-1">
                           {(["none", "half", "full"] as const).map((opt) => (
                             <button
                               key={opt}
                               onClick={() => handleMealChange(rec.customerId, "morningMeal", opt)}
-                              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all capitalize cursor-pointer border ${
+                              className={`px-2 py-2 text-sm font-bold rounded-lg transition-all capitalize cursor-pointer border ${
                                 rec.morningMeal === opt
                                   ? opt === "none"
                                     ? "bg-rose-600 text-white border-rose-600 shadow-sm scale-102 animate-pulse-subtle"
@@ -396,13 +396,13 @@ export default function DailyMealsEntry() {
                       </td>
 
                       {/* Night Meal choices */}
-                      <td className="px-6 py-4.5 text-center">
+                      <td className="px-3 py-4.5 text-center">
                         <div className="inline-grid grid-cols-3 p-1 bg-muted/40 rounded-xl border border-border/60 gap-1">
                           {(["none", "half", "full"] as const).map((opt) => (
                             <button
                               key={opt}
                               onClick={() => handleMealChange(rec.customerId, "nightMeal", opt)}
-                              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all capitalize cursor-pointer border ${
+                              className={`px-2 py-2 text-sm font-bold rounded-lg transition-all capitalize cursor-pointer border ${
                                 rec.nightMeal === opt
                                   ? opt === "none"
                                     ? "bg-rose-600 text-white border-rose-600 shadow-sm scale-102 animate-pulse-subtle"
@@ -419,7 +419,7 @@ export default function DailyMealsEntry() {
                       </td>
 
                       {/* Extras Items inline bubbles and picker popover */}
-                      <td className="px-6 py-4.5 min-w-[200px]">
+                      <td className="px-3 py-4.5 min-w-[200px]">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {rec.extras.map((ext) => (
                             <span
@@ -489,7 +489,7 @@ export default function DailyMealsEntry() {
                       </td>
 
                       {/* Notes field */}
-                      <td className="px-6 py-4.5">
+                      <td className="px-3 py-4.5">
                         <input
                           type="text"
                           value={rec.notes}
@@ -506,109 +506,83 @@ export default function DailyMealsEntry() {
           </div>
 
           {/* Mobile view */}
-          <div className="block md:hidden space-y-4">
+
+          <div className="grid gap-4 lg:grid-cols-2 xl:hidden">
             {filteredRecords.map((rec) => (
-              <div key={rec.customerId} className="bg-card border border-border rounded-2xl p-5 space-y-4 shadow-sm hover:border-primary/10 transition-all duration-200">
+              <div key={rec.customerId} className="surface space-y-3">
                 <div className="flex justify-between items-start">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {rec.pricingType === "special" && (
                         <span className="text-amber-500 font-extrabold" title="Special Customer">⭐</span>
                       )}
-                      <span className="font-bold text-base block">{rec.customerName}</span>
+                      <span className="font-bold text-base wrap-anywhere">{rec.customerName}</span>
                       {rec.dietPreference === "veg" ? (
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/30">
+                        <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/30">
                           Veg
                         </span>
                       ) : (
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400 border border-amber-200 dark:border-amber-900/30">
-                          Both
+                        <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400 border border-amber-200 dark:border-amber-900/30">
+                          Veg &amp; non-veg
                         </span>
                       )}
                     </div>
-                    <Link href={`/owner/customers/${rec.customerId}`} className="text-[10px] text-primary hover:underline font-semibold uppercase mt-0.5 block">
+                    <Link href={`/owner/customers/${rec.customerId}`} className="text-sm text-primary hover:underline font-semibold py-1 inline-block">
                       Customer Details
                     </Link>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <span className="text-[10px] text-muted-foreground font-bold uppercase block mb-1">Lunch</span>
-                    <div className="grid grid-cols-3 p-1 bg-muted/40 rounded-xl border border-border/60 gap-1">
-                      {(["none", "half", "full"] as const).map((opt) => (
-                        <button
-                          key={opt}
-                          onClick={() => handleMealChange(rec.customerId, "morningMeal", opt)}
-                          className={`py-1.5 text-[10px] font-bold rounded-lg transition-all capitalize cursor-pointer border ${
-                            rec.morningMeal === opt
-                              ? opt === "none"
-                                ? "bg-rose-500 text-white border-rose-500 shadow-sm scale-95"
-                                : opt === "half"
-                                  ? "bg-amber-500 text-white border-amber-500 shadow-sm scale-95"
-                                  : "bg-emerald-600 text-white border-emerald-600 shadow-sm scale-95"
-                              : "bg-card border-border/40 text-muted-foreground"
-                          }`}
-                        >
+                {(["morningMeal", "nightMeal"] as const).map(shift => (
+                  <div key={shift} role="group" aria-label={shift === "morningMeal" ? "Lunch" : "Dinner"}
+                    className="grid grid-cols-[3.5rem_1fr] items-center gap-1.5">
+                    <span className="text-sm font-bold">{shift === "morningMeal" ? "Lunch" : "Dinner"}</span>
+                    <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+                      {(["none", "half", "full"] as const).map(opt => (
+                        <button key={opt} type="button" aria-pressed={rec[shift] === opt}
+                          onClick={() => handleMealChange(rec.customerId, shift, opt)}
+                          className={`min-h-11 rounded-lg text-sm font-semibold capitalize transition-colors ${
+                            rec[shift] !== opt ? "text-muted-foreground hover:bg-card" :
+                              opt === "none" ? "bg-card text-foreground shadow-sm" :
+                              opt === "half" ? "bg-amber-300 text-amber-950" : "bg-[#1a6849] text-white"
+                          }`}>
                           {opt}
                         </button>
                       ))}
                     </div>
                   </div>
-
-                  <div>
-                    <span className="text-[10px] text-muted-foreground font-bold uppercase block mb-1">Dinner</span>
-                    <div className="grid grid-cols-3 p-1 bg-muted/40 rounded-xl border border-border/60 gap-1">
-                      {(["none", "half", "full"] as const).map((opt) => (
-                        <button
-                          key={opt}
-                          onClick={() => handleMealChange(rec.customerId, "nightMeal", opt)}
-                          className={`py-1.5 text-[10px] font-bold rounded-lg transition-all capitalize cursor-pointer border ${
-                            rec.nightMeal === opt
-                              ? opt === "none"
-                                ? "bg-rose-500 text-white border-rose-500 shadow-sm scale-95"
-                                : opt === "half"
-                                  ? "bg-amber-500 text-white border-amber-500 shadow-sm scale-95"
-                                  : "bg-emerald-600 text-white border-emerald-600 shadow-sm scale-95"
-                              : "bg-card border-border/40 text-muted-foreground"
-                          }`}
-                        >
-                          {opt}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                ))}
 
                 <div>
-                  <span className="text-[10px] text-muted-foreground font-bold uppercase block mb-1">Extras</span>
+                  <span className="text-sm text-muted-foreground font-semibold block mb-1.5">Extras</span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {rec.extras.map((ext) => (
                       <span
                         key={ext.menuItemId}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-muted border border-border text-[10px] font-semibold"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-muted border border-border text-sm font-semibold"
                       >
                         <span>{ext.name}</span>
                         <span className="font-extrabold text-primary">x{ext.quantity}</span>
                         <button
                           onClick={() => handleExtraQtyChange(rec.customerId, ext.menuItemId, -1)}
-                          className="ml-1 text-muted-foreground hover:text-rose-500 focus:outline-none"
+                          aria-label={`Remove one ${ext.name}`} className="grid size-9 place-items-center text-muted-foreground hover:text-rose-500"
                         >
                           <X className="h-3 w-3" />
                         </button>
                       </span>
                     ))}
                     
-                    <div className="relative">
+                    <div className="relative w-full">
                       <button
+                        aria-expanded={activeExtrasPopover === rec.customerId}
                         onClick={() =>
                           setActiveExtrasPopover(
                             activeExtrasPopover === rec.customerId ? null : rec.customerId
                           )
                         }
-                        className="inline-flex items-center justify-center p-1 rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-11 px-3 text-sm font-semibold rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
                       >
-                        <Plus className="h-3.5 w-3.5" />
+                        <Plus size={17} /> Add extra
                       </button>
 
                       {activeExtrasPopover === rec.customerId && (
@@ -617,15 +591,22 @@ export default function DailyMealsEntry() {
                             onClick={() => setActiveExtrasPopover(null)}
                             className="fixed inset-0 z-10"
                           />
-                          <div className="absolute left-0 mt-2 z-20 w-48 bg-card border border-border shadow-xl rounded-xl p-1.5 max-h-48 overflow-y-auto animate-in fade-in duration-150">
+                          <div className="absolute bottom-full left-0 mb-2 z-20 w-full bg-card border border-border shadow-xl rounded-xl p-1.5 max-h-60 overflow-y-auto">
+                            <div className="sticky top-0 flex items-center justify-between gap-2 border-b border-border bg-card pl-2 text-sm font-bold">
+                              <span>Extra items</span>
+                              <button type="button" onClick={() => setActiveExtrasPopover(null)} className="min-h-11 px-3 text-primary">Done</button>
+                            </div>
+                            {menuItems.length === 0 && <p className="p-3 text-sm text-muted-foreground">No items available.</p>}
                             {menuItems.map((item) => (
                               <button
                                 key={item._id}
                                 onClick={() => handleAddExtra(rec.customerId, item)}
-                                className="w-full text-left px-2 py-1.5 hover:bg-muted rounded-lg text-[10px] font-semibold flex items-center justify-between transition cursor-pointer"
+                                className="w-full min-h-11 text-left px-2 py-1.5 hover:bg-muted rounded-lg text-sm font-semibold flex items-center justify-between transition cursor-pointer"
                               >
                                 <span>{item.name}</span>
-                                <span className="text-emerald-600">₹{item.price}</span>
+                                <span className="font-bold text-leaf">
+                                  {rec.extras.find(extra => extra.menuItemId === item._id)?.quantity || 0} × ₹{rec.pricingType === "special" ? (item.specialPrice || item.price) : item.price}
+                                </span>
                               </button>
                             ))}
                           </div>
@@ -636,12 +617,12 @@ export default function DailyMealsEntry() {
                 </div>
 
                 <div>
-                  <span className="text-[10px] text-muted-foreground font-bold uppercase block mb-1">Notes</span>
+                  <span className="text-sm text-muted-foreground font-semibold block mb-1.5">Notes</span>
                   <input
                     type="text"
                     value={rec.notes}
                     onChange={(e) => handleNotesChange(rec.customerId, e.target.value)}
-                    placeholder="e.g. Extra bhaji"
+                    aria-label={`Notes for ${rec.customerName}`} placeholder="e.g. Extra bhaji"
                     className="w-full px-3 py-2 bg-muted border border-border/60 rounded-xl focus:border-primary/20 focus:bg-card focus:outline-none transition text-xs font-semibold"
                   />
                 </div>

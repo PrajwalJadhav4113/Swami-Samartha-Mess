@@ -210,8 +210,8 @@ export default function MenuMaster() {
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className="col-span-2 sm:col-span-1">
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
                     Category
                   </label>
@@ -371,7 +371,7 @@ export default function MenuMaster() {
                         {isEditing ? (
                           <div className="flex gap-2">
                             <div>
-                              <span className="text-[9px] text-muted-foreground block mb-0.5 font-bold uppercase">Normal</span>
+                              <span className="text-xs text-muted-foreground block mb-0.5 font-bold uppercase">Normal</span>
                               <input
                                 type="number"
                                 value={editPrice}
@@ -380,7 +380,7 @@ export default function MenuMaster() {
                               />
                             </div>
                             <div>
-                              <span className="text-[9px] text-muted-foreground block mb-0.5 font-bold uppercase">Special</span>
+                              <span className="text-xs text-muted-foreground block mb-0.5 font-bold uppercase">Special</span>
                               <input
                                 type="number"
                                 placeholder={editPrice}
@@ -412,7 +412,7 @@ export default function MenuMaster() {
                         ) : (
                           <button
                             onClick={() => handleToggleStatus(item)}
-                            className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full cursor-pointer transition ${
+                            className={`text-xs font-bold px-2.5 py-0.5 rounded-full cursor-pointer transition ${
                               item.isActive
                                 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400"
                                 : "bg-zinc-100 text-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400"
@@ -484,10 +484,10 @@ export default function MenuMaster() {
                           className="px-2.5 py-1.5 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none text-sm font-semibold w-full"
                         />
                       ) : (
-                        <span className="font-bold text-sm block truncate">{item.name}</span>
+                        <span className="font-bold text-base block wrap-anywhere">{item.name}</span>
                       )}
                       
-                      <div className="flex gap-2 mt-1.5">
+                      <div className="flex flex-wrap items-center gap-2 mt-1.5">
                         {isEditing ? (
                           <select
                             value={editCategory}
@@ -500,7 +500,7 @@ export default function MenuMaster() {
                             <option value="Sweet">Sweet</option>
                           </select>
                         ) : (
-                          <span className="text-[10px] font-bold bg-muted px-2 py-0.5 rounded border border-border">
+                          <span className="text-xs font-bold bg-muted px-2 py-0.5 rounded border border-border">
                             {item.category}
                           </span>
                         )}
@@ -508,7 +508,7 @@ export default function MenuMaster() {
                         {!isEditing && (
                           <button
                             onClick={() => handleToggleStatus(item)}
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded cursor-pointer transition ${
+                            className={`min-h-10 text-xs font-bold px-3 py-1 rounded-lg cursor-pointer transition ${
                               item.isActive
                                 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400"
                                 : "bg-zinc-100 text-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400"
@@ -524,22 +524,22 @@ export default function MenuMaster() {
                       {isEditing ? (
                         <div className="space-y-1.5 text-left">
                           <div>
-                            <span className="text-[8px] text-muted-foreground block font-bold uppercase">Normal</span>
+                            <span className="text-xs text-muted-foreground block font-bold uppercase">Normal</span>
                             <input
                               type="number"
                               value={editPrice}
                               onChange={(e) => setEditPrice(e.target.value)}
-                              className="px-2 py-1 bg-muted border border-transparent rounded text-xs font-bold w-16 text-right focus:outline-none focus:bg-card"
+                              className="px-2 py-1 bg-muted border border-transparent rounded text-sm font-bold w-22 text-right focus:outline-none focus:bg-card"
                             />
                           </div>
                           <div>
-                            <span className="text-[8px] text-muted-foreground block font-bold uppercase">Special</span>
+                            <span className="text-xs text-muted-foreground block font-bold uppercase">Special</span>
                             <input
                               type="number"
                               placeholder={editPrice}
                               value={editSpecialPrice}
                               onChange={(e) => setEditSpecialPrice(e.target.value)}
-                              className="px-2 py-1 bg-muted border border-transparent rounded text-xs font-bold w-16 text-right focus:outline-none focus:bg-card"
+                              className="px-2 py-1 bg-muted border border-transparent rounded text-sm font-bold w-22 text-right focus:outline-none focus:bg-card"
                             />
                           </div>
                         </div>

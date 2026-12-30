@@ -3,20 +3,8 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import {
-  Users,
-  Utensils,
-  Calendar,
-  AlertCircle,
-  TrendingUp,
-  CircleDollarSign,
-  CalendarDays,
-  PlusCircle,
-  Receipt,
-  PiggyBank,
-  ChevronRight,
-  Loader2,
-  Sun,
-  Moon
+  ArrowRight, ChevronDown, ChevronRight, CookingPot, Loader2, Moon, ReceiptText,
+  Sun, UserPlus, Wallet, Users,
 } from "lucide-react";
 import {
   AreaChart,
@@ -32,7 +20,6 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer
 } from "recharts";
 import { useToast } from "@/components/ui/Toast";
@@ -74,7 +61,7 @@ interface ChartsData {
   paymentStatus: { name: string; value: number }[];
 }
 
-const COLORS = ["#10b981", "#f59e0b", "#ef4444"]; // Paid, Partial, Pending
+const COLORS = ["#33885c", "#efa32e", "#cf512b"]; // Paid, Partial, Pending
 
 export default function OwnerDashboard() {
   const { error } = useToast();
@@ -82,13 +69,11 @@ export default function OwnerDashboard() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [pendingBills, setPendingBills] = useState<PendingBillItem[]>([]);
   const [charts, setCharts] = useState<ChartsData | null>(null);
-  const [mounted, setMounted] = useState(false);
   const [showRemainingLunchList, setShowRemainingLunchList] = useState(false);
   const [showRemainingDinnerList, setShowRemainingDinnerList] = useState(false);
   const [showAdvanceCustomersList, setShowAdvanceCustomersList] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
     async function loadDashboardData() {
       try {
         const res = await fetch("/api/owner/dashboard");
@@ -99,8 +84,8 @@ export default function OwnerDashboard() {
         setStats(data.stats);
         setPendingBills(data.pendingBills || []);
         setCharts(data.charts);
-      } catch (err: any) {
-        error(err.message || "Could not load today’s details");
+      } catch (err) {
+        error(err instanceof Error ? err.message : "Could not load today’s details");
       } finally {
         setLoading(false);
       }
@@ -126,289 +111,150 @@ export default function OwnerDashboard() {
     }).format(value);
   };
 
+  if (!stats) return (
+    <div className="surface text-center">Couldn’t load today’s details.{" "}
+      <button onClick={() => window.location.reload()} className="font-bold text-primary underline">Try again</button>
+    </div>
+  );
+
+  const shifts = [
+    { name: "Lunch", icon: Sun, count: stats.remainingMorning, customers: stats.remainingMorningCustomers,
+      expanded: showRemainingLunchList, toggle: setShowRemainingLunchList },
+    { name: "Dinner", icon: Moon, count: stats.remainingNight, customers: stats.remainingNightCustomers,
+      expanded: showRemainingDinnerList, toggle: setShowRemainingDinnerList },
+  ];
+
   return (
-    <div className="space-y-8 animate-in fade-in duration-300">
-      {/* Page Title Header */}
-      <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold tracking-tight">Namaste!</h2>
-        <p className="text-sm text-muted-foreground">
-          Here is today’s mess hisaab.
-        </p>
+    <div className="space-y-5 sm:space-y-6">
+      <h1 className="page-heading">Today’s hisaab</h1>
+      <div className="grid items-start gap-4 md:grid-cols-2">
+        <section className="daily-summary">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 font-bold"><CookingPot size={20} /> Tiffin entries</h2>
+            <Link href="/owner/holidays" className="flex items-center gap-1 text-sm font-semibold text-[#ffda8d]">
+              {stats.todayHolidays} {stats.todayHolidays === 1 ? "holiday" : "holidays"} <ChevronRight size={16} />
+            </Link>
+          </div>
+          <p className="my-4 flex items-baseline gap-2 text-sm">
+            <strong className="text-4xl tracking-tight">{stats.todayMeals}</strong> customers with entries
+          </p>
+          <Link href="/owner/meals" className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#fff6e5] px-4 text-sm font-bold text-[#164735] hover:bg-white">
+            Enter tiffins <ArrowRight size={17} />
+          </Link>
+        </section>
+
+        <section className="surface">
+          <h2 className="mb-2 font-bold">Pending entries</h2>
+          {shifts.map(({name, icon: Icon, count, customers, expanded, toggle}) => (
+            <div key={name} className="border-t border-border">
+              <button type="button" aria-expanded={expanded} disabled={!customers?.length} onClick={() => toggle(!expanded)}
+                className="flex min-h-13 w-full items-center gap-3 text-sm font-semibold enabled:hover:text-primary disabled:cursor-default">
+                <Icon size={20} className={name === "Lunch" ? "text-amber-600" : "text-leaf"} />
+                {name} <strong className="ml-auto text-xl">{count}</strong>
+                <ChevronDown size={18} className={`${expanded ? "rotate-180" : ""} ${!customers?.length ? "invisible" : ""}`} />
+              </button>
+              {expanded && customers && (
+                <ul className="mb-3 max-h-52 divide-y divide-border overflow-auto rounded-xl bg-muted/50 px-3">
+                  {customers.map(c => (
+                    <li key={c._id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                      <span className="font-semibold">{c.name}</span>
+                      <a href={`tel:${c.mobile}`} className="text-leaf hover:underline">{c.mobile}</a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </section>
       </div>
 
-      {/* Grid Statistics Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-5">
-        <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex items-center gap-4">
-          <div className="h-12 w-12 rounded-xl bg-violet-100 dark:bg-violet-950/50 flex items-center justify-center text-primary flex-shrink-0">
-            <Users className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="text-xs text-muted-foreground font-semibold block">Total Customers</span>
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <span className="text-2xl font-bold">{stats?.totalCustomers}</span>
-              <span className="text-[10px] text-emerald-600 font-semibold uppercase">
-                {stats?.activeCustomers} Active
-              </span>
-            </div>
-          </div>
-        </div>
+      <nav aria-label="Daily work" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-4">
+        {[
+          { href: "/owner/customers?action=add", label: "Add customer", icon: UserPlus },
+          { href: "/owner/billing", label: "Make bills", icon: ReceiptText },
+          { href: "/owner/payments", label: "Add payment", icon: Wallet },
+          { href: "/owner/customers", label: "Customers", icon: Users },
+        ].map(({ href, label, icon: Icon }) => (
+          <Link key={href} href={href}
+            className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-border bg-card px-1 text-[13px] font-bold hover:border-primary/50 hover:bg-accent sm:min-h-16 sm:text-sm">
+            <Icon size={18} className="text-primary" /> {label}
+          </Link>
+        ))}
+      </nav>
 
-        <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex items-center gap-4">
-          <div className="h-12 w-12 rounded-xl bg-emerald-100 dark:bg-emerald-950/50 flex items-center justify-center text-emerald-600 flex-shrink-0">
-            <Utensils className="h-5 w-5" />
+      <section className="surface">
+        <div className="grid gap-3 sm:grid-cols-3 sm:gap-6">
+          <Link href="/owner/customers" className="flex flex-wrap items-baseline justify-between gap-1 sm:block">
+            <h2 className="text-sm font-semibold text-muted-foreground">Customers</h2>
+            <p className="flex flex-wrap items-baseline gap-2 text-sm text-leaf"><strong className="text-xl sm:text-2xl">{stats.totalCustomers}</strong> {stats.activeCustomers} active</p>
+          </Link>
+          <div className="flex flex-wrap items-baseline justify-between gap-1 sm:block">
+            <h2 className="text-sm font-semibold text-muted-foreground">Billed this month</h2>
+            <p className="text-right text-sm sm:text-left"><strong className="block text-xl sm:text-2xl">{formatINR(stats.monthlyRevenue || 0)}</strong> {formatINR(stats.weeklyRevenue || 0)} this week</p>
           </div>
-          <div>
-            <span className="text-xs text-muted-foreground font-semibold block">Today's Tiffin Entries</span>
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <span className="text-2xl font-bold">{stats?.todayMeals}</span>
-              <span className="text-[10px] text-muted-foreground font-semibold uppercase">
-                {stats?.todayHolidays} Holidays
-              </span>
-            </div>
-          </div>
+          <button type="button" aria-expanded={showAdvanceCustomersList} onClick={() => setShowAdvanceCustomersList(!showAdvanceCustomersList)}
+            disabled={!stats.customersWithAdvance?.length}
+            className="flex flex-wrap items-baseline justify-between gap-1 text-left enabled:hover:text-primary disabled:cursor-default sm:block">
+            <span className="block text-sm font-semibold text-muted-foreground">Advance balance</span>
+            <span className="flex items-center gap-2 text-xl font-bold sm:text-2xl">
+              {formatINR(stats.totalAvailableAdvance || 0)}
+              {!!stats.customersWithAdvance?.length && <ChevronDown size={18} className={showAdvanceCustomersList ? "rotate-180" : ""} />}
+            </span>
+          </button>
         </div>
-
-        <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex flex-col justify-between">
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-xl bg-amber-100 dark:bg-amber-950/50 flex items-center justify-center text-amber-600 flex-shrink-0">
-              <Sun className="h-5 w-5" />
-            </div>
-            <div className="flex-grow">
-              <span className="text-xs text-muted-foreground font-semibold block">Lunch Pending</span>
-              <div className="flex items-baseline gap-2 mt-0.5">
-                <span className="text-2xl font-bold text-amber-600">{stats?.remainingMorning}</span>
-                {stats?.remainingMorningCustomers && stats.remainingMorningCustomers.length > 0 && (
-                  <button
-                    onClick={() => setShowRemainingLunchList(!showRemainingLunchList)}
-                    className="text-[10px] text-primary hover:underline font-bold uppercase cursor-pointer ml-2"
-                  >
-                    {showRemainingLunchList ? "Hide" : "View"}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-          {showRemainingLunchList && stats?.remainingMorningCustomers && stats.remainingMorningCustomers.length > 0 && (
-            <div className="mt-3 border-t border-border pt-2 max-h-32 overflow-y-auto space-y-1">
-              {stats.remainingMorningCustomers.map((c: any) => (
-                <div key={c._id} className="text-[10px] flex justify-between items-center bg-muted/30 px-2 py-1 rounded">
-                  <span className="font-semibold truncate max-w-[80px]">{c.name}</span>
-                  <span className="text-muted-foreground scale-90">{c.mobile}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex flex-col justify-between">
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-xl bg-indigo-100 dark:bg-indigo-950/50 flex items-center justify-center text-indigo-600 flex-shrink-0">
-              <Moon className="h-5 w-5" />
-            </div>
-            <div className="flex-grow">
-              <span className="text-xs text-muted-foreground font-semibold block">Dinner Pending</span>
-              <div className="flex items-baseline gap-2 mt-0.5">
-                <span className="text-2xl font-bold text-indigo-600">{stats?.remainingNight}</span>
-                {stats?.remainingNightCustomers && stats.remainingNightCustomers.length > 0 && (
-                  <button
-                    onClick={() => setShowRemainingDinnerList(!showRemainingDinnerList)}
-                    className="text-[10px] text-primary hover:underline font-bold uppercase cursor-pointer ml-2"
-                  >
-                    {showRemainingDinnerList ? "Hide" : "View"}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-          {showRemainingDinnerList && stats?.remainingNightCustomers && stats.remainingNightCustomers.length > 0 && (
-            <div className="mt-3 border-t border-border pt-2 max-h-32 overflow-y-auto space-y-1">
-              {stats.remainingNightCustomers.map((c: any) => (
-                <div key={c._id} className="text-[10px] flex justify-between items-center bg-muted/30 px-2 py-1 rounded">
-                  <span className="font-semibold truncate max-w-[80px]">{c.name}</span>
-                  <span className="text-muted-foreground scale-90">{c.mobile}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex flex-col justify-between">
-          <div className="flex items-center gap-4">
-            <div className="h-12 w-12 rounded-xl bg-indigo-100 dark:bg-indigo-950/50 flex items-center justify-center text-indigo-600 flex-shrink-0">
-              <PiggyBank className="h-5 w-5" />
-            </div>
-            <div className="flex-grow">
-              <span className="text-xs text-muted-foreground font-semibold block">Advance Payments</span>
-              <div className="flex items-baseline gap-2 mt-0.5">
-                <span className="text-2xl font-bold text-indigo-600">{formatINR(stats?.totalAvailableAdvance || 0)}</span>
-                {stats?.customersWithAdvance && stats.customersWithAdvance.length > 0 && (
-                  <button
-                    onClick={() => setShowAdvanceCustomersList(!showAdvanceCustomersList)}
-                    className="text-[10px] text-primary hover:underline font-bold uppercase cursor-pointer ml-1"
-                  >
-                    {showAdvanceCustomersList ? "Hide" : "View"}
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-          {showAdvanceCustomersList && stats?.customersWithAdvance && stats.customersWithAdvance.length > 0 && (
-            <div className="mt-3 border-t border-border pt-2 max-h-32 overflow-y-auto space-y-1">
-              {stats.customersWithAdvance.map((c) => (
-                <div key={c._id} className="text-[10px] flex justify-between items-center bg-muted/30 px-2 py-1 rounded">
-                  <span className="font-semibold truncate max-w-[90px]">{c.name}</span>
-                  <span className="font-bold text-indigo-600">₹{c.advanceBalance}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex items-center gap-4">
-          <div className="h-12 w-12 rounded-xl bg-amber-100 dark:bg-amber-950/50 flex items-center justify-center text-amber-600 flex-shrink-0">
-            <AlertCircle className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="text-xs text-muted-foreground font-semibold block">Amount Due (Baki)</span>
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <span className="text-2xl font-bold text-rose-600">{formatINR(stats?.outstandingAmount || 0)}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex items-center gap-4">
-          <div className="h-12 w-12 rounded-xl bg-blue-100 dark:bg-blue-950/50 flex items-center justify-center text-blue-600 flex-shrink-0">
-            <CircleDollarSign className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="text-xs text-muted-foreground font-semibold block">Billed This Month</span>
-            <div className="flex items-baseline gap-2 mt-0.5">
-              <span className="text-2xl font-bold text-emerald-600">{formatINR(stats?.monthlyRevenue || 0)}</span>
-              <span className="text-[10px] text-muted-foreground font-semibold uppercase">
-                {formatINR(stats?.weeklyRevenue || 0)} this week
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* FEAT-006: Pending Bills & Receivables Widget */}
-      <div className="bg-card border border-border rounded-2xl p-6 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border pb-4">
-          <div>
-            <h3 className="font-bold text-base flex items-center gap-2">
-              <Receipt className="h-5 w-5 text-amber-500" />
-              <span>📋 Pending Bills</span>
-            </h3>
-            <p className="text-xs text-muted-foreground">Customers who still have to pay</p>
-          </div>
-          <div className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/40 px-3.5 py-1.5 rounded-xl flex items-center gap-2 self-start sm:self-auto">
-            <span className="text-[11px] font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider">Total Baki:</span>
-            <span className="text-sm font-black text-rose-600 dark:text-rose-400">{formatINR(stats?.outstandingAmount || 0)}</span>
-          </div>
-        </div>
-
-        {pendingBills.length === 0 ? (
-          <p className="text-xs text-muted-foreground py-6 text-center">All bills are paid.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs whitespace-nowrap">
-              <thead>
-                <tr className="border-b border-border bg-muted/40 text-muted-foreground font-bold uppercase text-[10px]">
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3">Bill Number</th>
-                  <th className="px-4 py-3">Bill Dates</th>
-                  <th className="px-4 py-3 text-right">Total Amount</th>
-                  <th className="px-4 py-3 text-right">Paid Amount</th>
-                  <th className="px-4 py-3 text-right">Amount Due</th>
-                  <th className="px-4 py-3 text-center">Status</th>
-                  <th className="px-4 py-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border font-medium">
-                {pendingBills.slice(0, 10).map((b) => (
-                  <tr key={b._id} className="hover:bg-muted/10 transition">
-                    <td className="px-4 py-3 font-bold text-foreground">{b.customerName}</td>
-                    <td className="px-4 py-3 font-semibold">{b.billNumber}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{b.billingPeriod}</td>
-                    <td className="px-4 py-3 text-right">₹{b.finalTotal}</td>
-                    <td className="px-4 py-3 text-right text-emerald-600 font-bold">₹{b.amountPaid}</td>
-                    <td className="px-4 py-3 text-right text-rose-600 font-extrabold">₹{b.amountDue}</td>
-                    <td className="px-4 py-3 text-center capitalize">
-                      <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
-                        b.paymentStatus === "partially_paid" ? "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400" :
-                        "bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-400"
-                      }`}>
-                        {b.paymentStatus.replace("_", " ")}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Link
-                        href={`/owner/billing/${b._id}`}
-                        className="text-[10px] bg-primary/10 text-primary hover:bg-primary/20 font-bold px-2.5 py-1 rounded-lg transition"
-                      >
-                        View Bill
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        {showAdvanceCustomersList && !!stats.customersWithAdvance?.length && (
+          <ul className="mt-4 max-h-52 divide-y divide-border overflow-y-auto border-t border-border">
+            {stats.customersWithAdvance.map(c => (
+              <li key={c._id} className="flex justify-between gap-2 py-3 text-sm"><span>{c.name}</span><strong>₹{c.advanceBalance}</strong></li>
+            ))}
+          </ul>
         )}
-      </div>
+      </section>
 
-      {/* Quick Action Cards Grid */}
-      <div>
-        <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground mb-4">Daily Work</h3>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Link
-            href="/owner/customers?action=add"
-            className="p-4 bg-card border border-border rounded-xl shadow-sm hover:border-primary/40 hover-lift text-center flex flex-col items-center gap-2 group"
-          >
-            <PlusCircle className="h-5 w-5 text-primary" />
-            <span className="font-semibold text-xs">Add Customer</span>
-          </Link>
-          <Link
-            href="/owner/meals"
-            className="p-4 bg-card border border-border rounded-xl shadow-sm hover:border-primary/40 hover-lift text-center flex flex-col items-center gap-2 group"
-          >
-            <Utensils className="h-5 w-5 text-violet-500" />
-            <span className="font-semibold text-xs">Enter Tiffins</span>
-          </Link>
-          <Link
-            href="/owner/billing"
-            className="p-4 bg-card border border-border rounded-xl shadow-sm hover:border-primary/40 hover-lift text-center flex flex-col items-center gap-2 group"
-          >
-            <Receipt className="h-5 w-5 text-emerald-500" />
-            <span className="font-semibold text-xs">Make Bills</span>
-          </Link>
-          <Link
-            href="/owner/payments"
-            className="p-4 bg-card border border-border rounded-xl shadow-sm hover:border-primary/40 hover-lift text-center flex flex-col items-center gap-2 group"
-          >
-            <PiggyBank className="h-5 w-5 text-amber-500" />
-            <span className="font-semibold text-xs">Add Payment</span>
-          </Link>
+      <section className="surface">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
+          <h2 className="text-lg font-bold">Pending bills</h2>
+          <span className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground">
+            Total baki <strong className="ml-1">{formatINR(stats.outstandingAmount || 0)}</strong>
+          </span>
         </div>
-      </div>
+        {!pendingBills.length && <p className="border-t border-border pt-4 text-sm text-muted-foreground">All bills are paid.</p>}
+        <ul>
+          {pendingBills.slice(0, 10).map(b => (
+            <li key={b._id} className="border-t border-border">
+              <Link href={`/owner/billing/${b._id}`} className="group grid gap-2 py-4 text-sm hover:bg-muted/30 sm:grid-cols-[1fr_1fr_auto] sm:items-center sm:gap-4">
+                <div>
+                  <p className="wrap-anywhere text-base font-bold group-hover:text-primary">{b.customerName}</p>
+                  <p className="mt-0.5 wrap-anywhere text-xs text-muted-foreground">{b.billNumber} · {b.billingPeriod}</p>
+                </div>
+                <p className="text-sm text-muted-foreground"><span className="font-semibold capitalize text-foreground">{b.paymentStatus.replace("_", " ")}</span> · ₹{b.amountPaid} of ₹{b.finalTotal} paid</p>
+                <div className="flex items-center justify-between gap-3">
+                  <strong className="text-base text-primary">₹{b.amountDue} due</strong>
+                  <span className="flex items-center gap-1 font-bold text-leaf">View bill <ChevronRight size={17} /></span>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <Link href="/owner/billing" className="inline-flex min-h-10 items-center gap-1 text-sm font-bold text-primary hover:underline">All bills <ArrowRight size={16} /></Link>
+      </section>
 
       {/* Recharts Analytics Charts */}
-      {mounted && charts && (
+      {charts && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Revenue Trend Area Chart */}
-          <div className="lg:col-span-8 bg-card border border-border p-6 rounded-2xl shadow-sm flex flex-col gap-4">
+          <div className="lg:col-span-8 surface flex flex-col gap-4">
             <div>
               <h4 className="font-bold text-sm">Monthly Bill Totals</h4>
               <span className="text-xs text-muted-foreground">Bills for the last 6 months</span>
             </div>
-            <div className="h-80 w-full">
+            <div className="h-56 w-full sm:h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={charts.revenueTrend}>
                   <defs>
                     <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+                      <stop offset="5%" stopColor="#d4511b" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="#d4511b" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
@@ -421,14 +267,14 @@ export default function OwnerDashboard() {
                       fontSize: 12,
                     }}
                   />
-                  <Area type="monotone" dataKey="revenue" stroke="#8b5cf6" strokeWidth={2} fillOpacity={1} fill="url(#colorRevenue)" />
+                  <Area type="monotone" dataKey="revenue" stroke="#d4511b" strokeWidth={2} fillOpacity={1} fill="url(#colorRevenue)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
           </div>
 
           {/* Payment Status Pie Chart */}
-          <div className="lg:col-span-4 bg-card border border-border p-6 rounded-2xl shadow-sm flex flex-col justify-between gap-4">
+          <div className="lg:col-span-4 surface flex flex-col justify-between gap-4">
             <div>
               <h4 className="font-bold text-sm">Bill Payments</h4>
               <span className="text-xs text-muted-foreground">Paid, part-paid and unpaid bills</span>
@@ -445,8 +291,8 @@ export default function OwnerDashboard() {
                     paddingAngle={3}
                     dataKey="value"
                   >
-                    {charts.paymentStatus.filter(d => d.value > 0).map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    {charts.paymentStatus.filter(d => d.value > 0).map(entry => (
+                      <Cell key={entry.name} fill={COLORS[charts.paymentStatus.indexOf(entry) % COLORS.length]} />
                     ))}
                   </Pie>
                   <Tooltip />
@@ -467,12 +313,12 @@ export default function OwnerDashboard() {
           </div>
 
           {/* Meals Served Bar Chart */}
-          <div className="lg:col-span-6 bg-card border border-border p-6 rounded-2xl shadow-sm flex flex-col gap-4">
+          <div className="lg:col-span-6 surface flex flex-col gap-4">
             <div>
               <h4 className="font-bold text-sm">Tiffins Served (Last 7 Days)</h4>
               <span className="text-xs text-muted-foreground">Tiffins per day</span>
             </div>
-            <div className="h-72 w-full">
+            <div className="h-56 w-full sm:h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={charts.mealsServedTrend}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
@@ -485,19 +331,19 @@ export default function OwnerDashboard() {
                       fontSize: 12,
                     }}
                   />
-                  <Bar dataKey="meals" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="meals" fill="#358564" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
 
           {/* Customer growth Line Chart */}
-          <div className="lg:col-span-6 bg-card border border-border p-6 rounded-2xl shadow-sm flex flex-col gap-4">
+          <div className="lg:col-span-6 surface flex flex-col gap-4">
             <div>
               <h4 className="font-bold text-sm">Customer Count</h4>
               <span className="text-xs text-muted-foreground">Total customers each month</span>
             </div>
-            <div className="h-72 w-full">
+            <div className="h-56 w-full sm:h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={charts.customerGrowth}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
@@ -510,7 +356,7 @@ export default function OwnerDashboard() {
                       fontSize: 12,
                     }}
                   />
-                  <Line type="monotone" dataKey="customers" stroke="#10b981" strokeWidth={2} dot={{ strokeWidth: 2 }} />
+                  <Line type="monotone" dataKey="customers" stroke="#358564" strokeWidth={2} dot={{ strokeWidth: 2 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>

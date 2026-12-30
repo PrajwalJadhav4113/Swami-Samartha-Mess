@@ -422,7 +422,7 @@ function PaymentsLedgerContent() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
                     Amount Received (₹)
@@ -450,7 +450,7 @@ function PaymentsLedgerContent() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
                     Payment Method
@@ -460,7 +460,7 @@ function PaymentsLedgerContent() {
                     onChange={(e) => setPaymentMode(e.target.value as any)}
                     className="w-full px-3 py-2.5 bg-muted border border-transparent rounded-lg focus:outline-none focus:bg-card text-sm font-semibold cursor-pointer"
                   >
-                    <option value="upi">UPI (GPay / PhonePe / Paytm)</option>
+                    <option value="upi">UPI</option>
                     <option value="cash">Cash</option>
                     <option value="bank_transfer">Bank Transfer</option>
                     <option value="other">Other</option>
@@ -488,7 +488,7 @@ function PaymentsLedgerContent() {
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="e.g. Handed over cash directly"
+                  placeholder="e.g. Cash received"
                   className="w-full px-3 py-2 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
                 />
               </div>
@@ -575,7 +575,7 @@ function PaymentsLedgerContent() {
               </div>
 
               {/* Date and Mode */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">
                     Payment Date
@@ -606,7 +606,7 @@ function PaymentsLedgerContent() {
               </div>
 
               {/* Reference and Notes */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">
                     Payment Reference
@@ -744,7 +744,7 @@ function PaymentsLedgerContent() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by customer or reference code..."
+            aria-label="Search payments" placeholder="Customer or reference"
             className="w-full pl-9 pr-4 py-2.5 bg-card border border-border rounded-xl focus:border-primary/20 focus:outline-none transition text-sm font-medium"
           />
         </div>
@@ -785,7 +785,7 @@ function PaymentsLedgerContent() {
       ) : (
         <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
           {/* Desktop view */}
-          <div className="hidden md:block overflow-x-auto">
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-muted-foreground text-xs font-bold uppercase">
@@ -963,20 +963,20 @@ function PaymentsLedgerContent() {
           </div>
 
           {/* Mobile view */}
-          <div className="block md:hidden divide-y divide-border">
+          <div className="block lg:hidden divide-y divide-border">
             {filteredPayments.map((p) => (
               <div key={p._id} className="p-4 space-y-3">
-                <div className="flex justify-between items-start">
+                <div className="flex flex-wrap justify-between items-start gap-2">
                   <div>
-                    <span className="font-bold text-sm block">{p.customerId?.name || "Unknown"}</span>
-                    <span className="text-[10px] text-muted-foreground block mt-0.5">
-                      {new Date(p.paymentDate).toLocaleDateString()}
+                    <span className="font-bold text-base block">{p.customerId?.name || "Unknown"}</span>
+                    <span className="text-xs text-muted-foreground block mt-0.5">
+                      {new Date(p.paymentDate).toLocaleDateString("en-IN", { dateStyle: "medium" })}
                     </span>
                   </div>
                   <div className="text-right">
-                    <span className="text-emerald-600 font-extrabold text-sm block">₹{p.amount}</span>
+                    <span className="text-emerald-600 font-extrabold text-base block">₹{p.amount}</span>
                     {p.paymentType === "ADVANCE" && p.editHistory && p.editHistory.length > 0 && (
-                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400">
+                      <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400">
                         EDITED
                       </span>
                     )}
@@ -984,15 +984,15 @@ function PaymentsLedgerContent() {
                 </div>
 
                 <div className="flex justify-between items-center text-xs">
-                  <span className="bg-muted px-2 py-0.5 rounded border border-border uppercase text-[10px] font-semibold">
+                  <span className="bg-muted px-2 py-0.5 rounded border border-border uppercase text-xs font-semibold">
                     {p.paymentMode.replace("_", " ")}
                   </span>
 
                   {p.paymentType === "ADVANCE" ? (
                     <div className="text-right">
-                      <span className="text-indigo-600 font-bold block text-[11px]">💰 Advance</span>
+                      <span className="text-leaf font-bold block text-sm">Advance</span>
                       {p.remainingAmount !== undefined && p.remainingAmount > 0 && (
-                        <span className="text-emerald-600 text-[10px] font-semibold">
+                        <span className="text-emerald-600 text-xs font-semibold">
                           ₹{p.remainingAmount} available
                         </span>
                       )}
@@ -1000,22 +1000,22 @@ function PaymentsLedgerContent() {
                   ) : p.billId ? (
                     <Link
                       href={`/owner/billing/${p.billId._id}`}
-                      className="text-primary hover:underline flex items-center gap-1 text-[11px] font-semibold"
+                      className="text-primary hover:underline flex items-center gap-1 text-xs font-semibold"
                     >
                       <LinkIcon className="h-3 w-3" />
                       <span>{p.billId.billNumber}</span>
                     </Link>
                   ) : (
-                    <span className="text-muted-foreground italic text-[10px]">General Balance</span>
+                    <span className="text-muted-foreground italic text-xs">General Balance</span>
                   )}
                 </div>
 
                 {/* Mobile edit + history buttons */}
                 {p.paymentType === "ADVANCE" && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <button
                       onClick={() => openEditModal(p)}
-                      className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 dark:bg-indigo-950/30 dark:text-indigo-400 border border-indigo-200/50 transition cursor-pointer"
+                      className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 dark:bg-indigo-950/30 dark:text-indigo-400 border border-indigo-200/50 transition cursor-pointer"
                     >
                       <Edit2 className="h-2.5 w-2.5" />
                       Edit Payment
@@ -1023,7 +1023,7 @@ function PaymentsLedgerContent() {
                     {p.editHistory && p.editHistory.length > 0 && (
                       <button
                         onClick={() => toggleHistory(p._id)}
-                        className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-lg bg-muted text-muted-foreground border border-border transition cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg bg-muted text-muted-foreground border border-border transition cursor-pointer"
                       >
                         <History className="h-2.5 w-2.5" />
                         History ({p.editHistory.length})
@@ -1033,7 +1033,7 @@ function PaymentsLedgerContent() {
                 )}
 
                 {(p.transactionReference || p.notes) && (
-                  <div className="text-[11px] text-muted-foreground bg-muted/20 p-2 rounded border border-border/30">
+                  <div className="text-xs text-muted-foreground bg-muted/20 p-2 rounded border border-border/30">
                     {p.transactionReference && (
                       <span className="block font-mono select-all">Ref: {p.transactionReference}</span>
                     )}
@@ -1044,9 +1044,9 @@ function PaymentsLedgerContent() {
                 {/* Mobile expanded history */}
                 {expandedHistoryIds.has(p._id) && p.editHistory && p.editHistory.length > 0 && (
                   <div className="space-y-2 border-t border-border pt-3">
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase">Edit History</p>
+                    <p className="text-xs font-bold text-muted-foreground uppercase">Edit History</p>
                     {p.editHistory.map((entry, idx) => (
-                      <div key={idx} className="bg-muted/40 border border-border rounded-lg p-3 text-[11px] space-y-1">
+                      <div key={idx} className="bg-muted/40 border border-border rounded-lg p-3 text-xs space-y-1">
                         <div className="flex justify-between">
                           <span className="font-bold">Edit #{p.editHistory!.length - idx}</span>
                           <span className="text-muted-foreground">{new Date(entry.changedAt).toLocaleDateString()}</span>

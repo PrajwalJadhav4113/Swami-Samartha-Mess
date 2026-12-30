@@ -3,34 +3,59 @@ import { connectToDatabase } from "@/lib/db";
 import Customer from "@/models/Customer";
 import { generateBill } from "@/lib/generate-bill";
 
+export const maxDuration = 300;
+
+function authorized(request: Request) {
+  const secret = process.env.CRON_SECRET;
+  return !!secret && request.headers.get("authorization") === `Bearer ${secret}`;
+}
+
+// The billing engine stores Indian calendar dates as UTC date labels.
+function indianDate() {
+  return new Date(Date.now() + 330 * 60_000);
+}
+
+export async function GET(request: Request) {
+  if (!authorized(request)) return new NextResponse(null, { status: 401 });
+  const today = indianDate();
+  const year = today.getUTCFullYear();
+  const month = today.getUTCMonth();
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  if (today.getUTCDate() !== lastDay) {
+    return NextResponse.json({ success: true, skipped: "Not month-end in India" });
+  }
+  return runBilling(year, month);
+}
+
+// Authenticated manual retry. With no body, use the previous month.
 export async function POST(request: Request) {
+  if (!authorized(request)) return new NextResponse(null, { status: 401 });
+  const text = await request.text();
+  let body;
   try {
-    // Basic auth or secret verification (optional header authorization check)
-    const authHeader = request.headers.get("authorization");
-    const cronSecret = process.env.CRON_SECRET;
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-      // Allow execution if no secret is configured or if valid header is supplied
+    body = JSON.parse(text || "{}");
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  if (body && typeof body === "object" && !Array.isArray(body)) {
+    if (!Object.keys(body).length) {
+      const today = indianDate();
+      today.setUTCDate(0);
+      return runBilling(today.getUTCFullYear(), today.getUTCMonth());
     }
+    const year = Number(body.year);
+    const month = Number(body.month);
+    if (Number.isInteger(year) && year >= 2000 && year <= 9999 &&
+        Number.isInteger(month) && month >= 1 && month <= 12) {
+      return runBilling(year, month - 1);
+    }
+  }
+  return NextResponse.json({ error: "Supply a year and month (1–12)." }, { status: 400 });
+}
 
+async function runBilling(targetYear: number, targetMonth: number) {
+  try {
     await connectToDatabase();
-
-    const body = await request.json().catch(() => ({}));
-    let targetYear: number;
-    let targetMonth: number; // 0-indexed: 0 = Jan, 7 = Aug, 8 = Sep
-
-    if (body.year !== undefined && body.month !== undefined) {
-      targetYear = parseInt(body.year);
-      targetMonth = parseInt(body.month) - 1; // Convert 1-12 to 0-11
-    } else {
-      // Default: generate previous month's bill
-      const now = new Date();
-      targetYear = now.getUTCFullYear();
-      targetMonth = now.getUTCMonth() - 1;
-      if (targetMonth < 0) {
-        targetMonth = 11;
-        targetYear -= 1;
-      }
-    }
 
     // Determine exact business date range for the target month
     // E.g., August 2026 -> 2026-08-01 00:00:00 to 2026-08-31 23:59:59.999
@@ -44,8 +69,9 @@ export async function POST(request: Request) {
     const monthName = monthNames[targetMonth];
     const periodString = `${monthName} ${targetYear}`;
 
-    const activeCustomers = await Customer.find({ status: "active" });
-    const generatedBills: any[] = [];
+    const activeCustomers = await Customer.find({ status: "active" }).select("_id name");
+    const generatedBills = [];
+    const failedCustomerIds: string[] = [];
     const skippedCustomers: string[] = [];
 
     for (const customer of activeCustomers) {
@@ -57,11 +83,15 @@ export async function POST(request: Request) {
         notes: "Automated Monthly Bill - " + periodString,
       }, start.toISOString().slice(0, 7).replace("-", ""));
       const bill = await response.json();
-      if (response.status === 409 || response.status === 422) {
+      if ((response.status === 409 && bill.alreadyBilledResult) || response.status === 422) {
         skippedCustomers.push(customer.name);
         continue;
       }
-      if (!response.ok) throw new Error(bill.error);
+      if (!response.ok) {
+        failedCustomerIds.push(customer._id.toString());
+        console.error("Monthly bill failed", customer._id, response.status, bill.error);
+        continue;
+      }
       generatedBills.push({
         billId: bill._id,
         billNumber: bill.billNumber,
@@ -70,21 +100,18 @@ export async function POST(request: Request) {
       });
     }
 
+    const success = failedCustomerIds.length === 0;
     return NextResponse.json({
-      success: true,
+      success,
+      failedCustomerIds,
       period: periodString,
       generatedCount: generatedBills.length,
       skippedCount: skippedCustomers.length,
       generatedBills,
       skippedCustomers,
-    });
-  } catch (error: any) {
+    }, { status: success ? 200 : 500 });
+  } catch (error) {
     console.error("Automated Monthly Billing Cron Error:", error);
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Monthly billing failed" }, { status: 500 });
   }
-}
-
-export async function GET(request: Request) {
-  // Alias GET to POST for easy web browser / scheduler triggering
-  return POST(request);
 }

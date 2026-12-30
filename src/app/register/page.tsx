@@ -3,17 +3,14 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
-import { useTheme } from "@/components/ui/ThemeProvider";
-import { useBusinessSettings } from "@/lib/useBusinessSettings";
-import { MessLogo } from "@/components/MessLogo";
-import { Lock, User, Phone, MapPin, Mail, Moon, Sun, ArrowLeft, Loader2 } from "lucide-react";
+import { AuthFrame } from "@/components/AuthFrame";
+import { PasswordField } from "@/components/PasswordField";
+import { User, Phone, MapPin, Mail, ArrowRight, Loader2, Check } from "lucide-react";
 import Link from "next/link";
 
 export default function RegisterPage() {
-  const { data: mess } = useBusinessSettings(true);
   const router = useRouter();
   const { success, error } = useToast();
-  const { theme, toggleTheme } = useTheme();
 
   const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
@@ -47,198 +44,70 @@ export default function RegisterPage() {
 
       success("Your details are saved. Please wait for the mess owner to approve your account.", "Registration Successful");
       router.push("/login?role=customer");
-    } catch (err: any) {
-      error(err.message || "Something went wrong during registration");
+    } catch (err) {
+      error(err instanceof Error ? err.message : "Something went wrong during registration");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col items-center justify-center p-6 bg-background">
-      {/* Background blobs */}
-      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-violet-600/10 blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-indigo-600/10 blur-[120px] pointer-events-none" />
-
-      {/* Floating Theme Button */}
-      <button
-        onClick={toggleTheme}
-        className="absolute top-6 right-6 p-2 rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted transition"
-        aria-label="Toggle Theme"
-      >
-        {theme === "light" ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
-      </button>
-
-      <div className="w-full max-w-md bg-card border border-border shadow-2xl rounded-3xl overflow-hidden glass hover-lift">
-        <div className="p-8">
-          {/* Brand */}
-          <div className="flex flex-col items-center text-center gap-2 mb-8">
-            <MessLogo mess={mess} className="h-20 w-60 max-w-full text-xl" />
-            <div>
-              <h2 className="font-extrabold text-2xl">Create Account</h2>
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold mt-0.5">
-                Join {mess?.messName || "our mess"}
-              </p>
-            </div>
+    <AuthFrame wide>
+      <h1 className="page-heading text-center">Join the mess</h1>
+      <p className="mt-2 text-center text-sm text-muted-foreground">You can log in once the mess owner approves your account.</p>
+      <form onSubmit={handleSubmit} className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div>
+          <label className="form-label" htmlFor="name">Full name *</label>
+          <div className="relative">
+            <User size={18} className="field-icon" />
+            <input id="name" autoComplete="name" required value={name} onChange={e => setName(e.target.value)}
+              placeholder="e.g. Rahul Sharma" className="form-input" />
           </div>
-
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4" autoComplete="off">
-            <div>
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
-                Full Name *
-              </label>
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-muted-foreground">
-                  <User className="h-4 w-4" />
-                </span>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Rahul Sharma"
-                  className="w-full pl-10 pr-4 py-2.5 bg-muted border border-transparent rounded-xl focus:border-primary/30 focus:bg-card focus:outline-none transition text-sm font-medium"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
-                Mobile Number * (for login)
-              </label>
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-muted-foreground">
-                  <Phone className="h-4 w-4" />
-                </span>
-                <input
-                  type="tel"
-                  required
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value)}
-                  placeholder="e.g. 9876543210"
-                  className="w-full pl-10 pr-4 py-2.5 bg-muted border border-transparent rounded-xl focus:border-primary/30 focus:bg-card focus:outline-none transition text-sm font-medium"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
-                Email ID (Optional)
-              </label>
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-muted-foreground">
-                  <Mail className="h-4 w-4" />
-                </span>
-                <input
-                  type="email"
-                  name="reg_email"
-                  autoComplete="off"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. rahul@example.com"
-                  className="w-full pl-10 pr-4 py-2.5 bg-muted border border-transparent rounded-xl focus:border-primary/30 focus:bg-card focus:outline-none transition text-sm font-medium"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
-                Location / Address *
-              </label>
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3.5 pt-3 flex items-start text-muted-foreground">
-                  <MapPin className="h-4 w-4" />
-                </span>
-                <textarea
-                  required
-                  rows={2}
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Street, Landmark, Pune..."
-                  className="w-full pl-10 pr-4 py-2.5 bg-muted border border-transparent rounded-xl focus:border-primary/30 focus:bg-card focus:outline-none transition text-sm font-medium resize-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
-                Food Choice *
-              </label>
-              <div className="grid grid-cols-2 gap-3 mt-1">
-                <button
-                  type="button"
-                  onClick={() => setDietPreference("veg")}
-                  className={`py-2.5 px-4 rounded-xl text-sm font-semibold border transition-all cursor-pointer ${
-                    dietPreference === "veg"
-                      ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
-                      : "bg-muted border-transparent text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  Vegetarian
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDietPreference("both")}
-                  className={`py-2.5 px-4 rounded-xl text-sm font-semibold border transition-all cursor-pointer ${
-                    dietPreference === "both"
-                      ? "bg-primary/10 border-primary/30 text-primary"
-                      : "bg-muted border-transparent text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  Veg & Non-Veg
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
-                Password *
-              </label>
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-muted-foreground">
-                  <Lock className="h-4 w-4" />
-                </span>
-                <input
-                  type="password"
-                  name="reg_password"
-                  autoComplete="new-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full pl-10 pr-4 py-2.5 bg-muted border border-transparent rounded-xl focus:border-primary/30 focus:bg-card focus:outline-none transition text-sm font-medium"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-primary hover:bg-primary/95 disabled:bg-primary/50 text-white font-semibold py-3 rounded-xl hover-lift shadow-md transition flex items-center justify-center gap-2 mt-4 cursor-pointer"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Registering...</span>
-                </>
-              ) : (
-                <span>Create Account</span>
-              )}
-            </button>
-          </form>
         </div>
-
-        <div className="bg-muted/50 border-t border-border px-8 py-4 text-center flex flex-col gap-2">
-          <Link href="/login?role=customer" className="text-xs text-primary hover:underline font-semibold transition">
-            Already registered? Log In
-          </Link>
-          <Link href="/" className="inline-flex items-center justify-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-medium transition">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Home</span>
-          </Link>
+        <div>
+          <label className="form-label" htmlFor="mobile">Mobile number for login *</label>
+          <div className="relative">
+            <Phone size={18} className="field-icon" />
+            <input id="mobile" type="tel" autoComplete="tel-national" required value={mobile}
+              onChange={e => setMobile(e.target.value)} placeholder="10-digit mobile number" className="form-input" />
+          </div>
         </div>
-      </div>
-    </div>
+        <div className="sm:col-span-2">
+          <label className="form-label" htmlFor="address">Address *</label>
+          <div className="relative">
+            <MapPin size={18} className="field-icon" />
+            <textarea id="address" required rows={2} autoComplete="street-address" value={address}
+              onChange={e => setAddress(e.target.value)} placeholder="House number, street, landmark and area" className="form-input" />
+          </div>
+        </div>
+        <fieldset className="sm:col-span-2">
+          <legend className="form-label">Food preference *</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {(["veg", "both"] as const).map(option => (
+              <button key={option} type="button" aria-pressed={dietPreference === option} onClick={() => setDietPreference(option)}
+                className="flex min-h-12 items-center justify-center gap-1 rounded-xl border border-input px-1 text-sm font-semibold aria-pressed:border-leaf aria-pressed:bg-leaf/10 aria-pressed:text-leaf">
+                {dietPreference === option && <Check size={16} />}
+                {option === "veg" ? "Veg only" : "Veg & non-veg"}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <div>
+          <label className="form-label" htmlFor="email">Email (optional)</label>
+          <div className="relative">
+            <Mail size={18} className="field-icon" />
+            <input id="email" name="reg_email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)}
+              placeholder="rahul@example.com" className="form-input" />
+          </div>
+        </div>
+        <PasswordField value={password} onChange={setPassword} create />
+        <button type="submit" disabled={loading} className="action mt-1 sm:col-span-2">
+          {loading ? <><Loader2 className="animate-spin" size={18} /> Registering…</> : <>Register <ArrowRight size={18} /></>}
+        </button>
+      </form>
+      <p className="mt-5 text-center text-sm text-muted-foreground">Already registered?{" "}
+        <Link href="/login?role=customer" className="font-bold text-primary hover:underline">Log in</Link>
+      </p>
+    </AuthFrame>
   );
 }

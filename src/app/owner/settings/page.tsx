@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { Settings, Save, Download, Upload, QrCode, Loader2 } from "lucide-react";
-import { MessLogo } from "@/components/MessLogo";
+import { Brand } from "@/components/Brand";
+import { CustomerExcelButton } from "@/components/CustomerExcelButton";
 
 interface SettingFields {
   messName: string;
@@ -159,7 +160,7 @@ export default function BusinessSettings() {
   }
 
   return (
-    <div className="space-y-6 max-w-3xl animate-in fade-in duration-300">
+    <div className="space-y-6 max-w-4xl animate-in fade-in duration-300">
       <div>
         <h2 className="text-2xl font-bold tracking-tight">Mess Settings</h2>
         <p className="text-sm text-muted-foreground">
@@ -267,7 +268,7 @@ export default function BusinessSettings() {
               className="inline-flex items-center gap-1.5 bg-primary hover:bg-primary/95 text-white font-semibold text-sm px-4 py-2.5 rounded-xl hover-lift shadow transition mt-2 cursor-pointer"
             >
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              <span>Save</span>
+              <span>Save settings</span>
             </button>
           </form>
         </div>
@@ -283,12 +284,12 @@ export default function BusinessSettings() {
             
             {/* Logo */}
             <div className="space-y-2">
-              <span className="text-[10px] font-bold text-muted-foreground uppercase block">Mess Logo</span>
-              <div className="flex items-center gap-3">
-                <div className="h-12 min-w-0 flex-1 bg-white border border-border rounded-lg flex items-center justify-center text-muted-foreground overflow-hidden">
-                  <MessLogo mess={{ logo, messName }} className="h-full w-full" />
+              <span className="text-sm font-semibold block">Mess Logo</span>
+              <div className="flex flex-col items-start gap-3">
+                <div className="max-w-full py-1">
+                  <Brand mess={{ logo, messName }} />
                 </div>
-                <label className="px-3 py-1.5 border border-border bg-card hover:bg-muted text-xs font-bold rounded-lg cursor-pointer transition flex items-center gap-1">
+                <label className="px-3 min-h-11 py-2 border border-border bg-card hover:bg-muted text-sm font-bold rounded-lg cursor-pointer transition flex items-center gap-1">
                   <Upload className="h-3 w-3" />
                   <span>Upload Logo</span>
                   <input
@@ -304,7 +305,7 @@ export default function BusinessSettings() {
 
             {/* UPI QR */}
             <div className="space-y-2 pt-2 border-t border-border">
-              <span className="text-[10px] font-bold text-muted-foreground uppercase block">UPI payment QR</span>
+              <span className="text-sm font-semibold block">UPI payment QR</span>
               <div className="flex flex-col items-start gap-3">
                 <div className="w-full max-w-52 bg-white border border-border rounded-lg flex items-center justify-center text-muted-foreground overflow-hidden">
                   {upiQrCode ? (
@@ -313,7 +314,7 @@ export default function BusinessSettings() {
                     <QrCode className="size-8 my-5" />
                   )}
                 </div>
-                <label className="px-3 py-1.5 border border-border bg-card hover:bg-muted text-xs font-bold rounded-lg cursor-pointer transition flex items-center gap-1">
+                <label className="px-3 min-h-11 py-2 border border-border bg-card hover:bg-muted text-sm font-bold rounded-lg cursor-pointer transition flex items-center gap-1">
                   <Upload className="h-3 w-3" />
                   <span>{upiQrCode ? "Replace QR" : "Upload QR"}</span>
                   <input
@@ -339,16 +340,17 @@ export default function BusinessSettings() {
           {/* Backup block */}
           <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-3">
             <h4 className="font-bold text-sm">Backup</h4>
-            <p className="text-[11px] text-muted-foreground leading-normal">
-              Save a copy of all mess records on your device. Keep this file private.
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Save daily meals, monthly totals, extras and holidays in Excel. For one customer, open their profile. Keep these files private.
             </p>
+            <div className="grid"><CustomerExcelButton /></div>
             <button
               onClick={handleDownloadBackup}
               disabled={backupLoading}
               className="w-full inline-flex items-center justify-center gap-1.5 border border-border bg-card hover:bg-muted font-bold text-xs py-2.5 rounded-xl transition cursor-pointer"
             >
               {backupLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-              <span>Download Backup</span>
+              <span>Download Backup (JSON)</span>
             </button>
           </div>
         </div>

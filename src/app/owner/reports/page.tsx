@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useToast } from "@/components/ui/Toast";
-import { Calendar, TrendingUp, CircleDollarSign, AlertCircle, FileSpreadsheet, Loader2, Award } from "lucide-react";
+import { Calendar, TrendingUp, IndianRupee, AlertCircle, FileSpreadsheet, Loader2, Award } from "lucide-react";
 import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
 interface SummaryMetrics {
@@ -146,18 +146,18 @@ export default function ReportsAnalytics() {
         </div>
 
         {/* Range Selector */}
-        <div className="flex items-center gap-2 self-start sm:self-auto bg-card border border-border p-1.5 rounded-xl shadow-inner">
-          <Calendar className="h-4 w-4 text-muted-foreground ml-2" />
+        <div className="grid w-full items-center gap-1 rounded-xl border border-border bg-card px-3 py-1 min-[420px]:flex sm:w-auto sm:shrink-0">
+          <Calendar className="hidden min-[420px]:block h-4 w-4 text-primary" />
           <input
             type="date"
-            value={startDate}
+            aria-label="Report start date" value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
             className="bg-transparent border-none text-xs font-semibold focus:outline-none cursor-pointer"
           />
           <span className="text-xs text-muted-foreground font-extrabold px-1">to</span>
           <input
             type="date"
-            value={endDate}
+            aria-label="Report end date" value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
             className="bg-transparent border-none text-xs font-semibold focus:outline-none cursor-pointer"
           />
@@ -167,7 +167,7 @@ export default function ReportsAnalytics() {
       {/* Aggregate metrics grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex items-center gap-4">
-          <div className="h-12 w-12 rounded-xl bg-violet-100 dark:bg-violet-950/50 flex items-center justify-center text-primary flex-shrink-0">
+          <div className="h-12 w-12 rounded-xl bg-accent flex items-center justify-center text-primary flex-shrink-0">
             <TrendingUp className="h-5 w-5" />
           </div>
           <div>
@@ -178,7 +178,7 @@ export default function ReportsAnalytics() {
 
         <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex items-center gap-4">
           <div className="h-12 w-12 rounded-xl bg-emerald-100 dark:bg-emerald-950/50 flex items-center justify-center text-emerald-600 flex-shrink-0">
-            <CircleDollarSign className="h-5 w-5" />
+            <IndianRupee className="h-5 w-5" />
           </div>
           <div>
             <span className="text-xs text-muted-foreground font-semibold block">Payments Received (Jama)</span>
@@ -205,14 +205,14 @@ export default function ReportsAnalytics() {
       ) : !data ? null : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Sub Navigation Left side */}
-          <div className="lg:col-span-3 space-y-1">
+          <div className="lg:col-span-3 grid grid-cols-2 gap-2 lg:block lg:space-y-2">
             {(["revenue", "collections", "outstanding", "popular"] as const).map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveSubTab(tab)}
                 className={`w-full text-left px-4 py-3 rounded-xl text-sm font-semibold transition flex items-center justify-between cursor-pointer ${
                   activeSubTab === tab
-                    ? "bg-primary text-white shadow-sm glow-primary"
+                    ? "bg-primary text-white shadow-sm"
                     : "bg-card border border-border hover:bg-muted text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -222,7 +222,7 @@ export default function ReportsAnalytics() {
           </div>
 
           {/* Detailed Lists Right Side */}
-          <div className="lg:col-span-9 bg-card border border-border p-6 rounded-2xl shadow-sm space-y-4">
+          <div className="min-w-0 lg:col-span-9 bg-card border border-border p-6 rounded-2xl shadow-sm space-y-4">
             {/* Tab header action */}
             <div className="flex items-center justify-between border-b border-border pb-4">
               <div>

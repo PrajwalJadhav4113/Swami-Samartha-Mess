@@ -3,6 +3,7 @@
 import React, { useState, useEffect, use, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
+import { CustomerExcelButton } from "@/components/CustomerExcelButton";
 import {
   User,
   Phone,
@@ -382,12 +383,12 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
       {/* Portfolio Info Header Card */}
       <div className="bg-card border border-border rounded-3xl p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <div className="h-16 w-16 rounded-2xl bg-muted border border-border flex items-center justify-center text-2xl font-bold text-zinc-600 dark:text-zinc-300 flex-shrink-0 shadow-inner">
+          <div className="size-11 sm:size-16 rounded-xl bg-accent flex items-center justify-center text-xl font-bold text-primary flex-shrink-0 shadow-inner">
             {customer.name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)}
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-xl md:text-2xl font-extrabold tracking-tight">{customer.name}</h2>
+              <h2 className="font-display text-xl md:text-2xl font-bold wrap-anywhere tracking-tight">{customer.name}</h2>
               <span
                 className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
                   customer.status === "active"
@@ -406,7 +407,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground font-semibold mt-1">
               <span className="flex items-center gap-1">
                 <Phone className="h-3.5 w-3.5" />
-                <span>{customer.mobile}</span>
+                <a href={`tel:${customer.mobile}`} className="font-bold text-leaf">{customer.mobile}</a>
               </span>
               <span className="flex items-center gap-1">
                 <MapPin className="h-3.5 w-3.5" />
@@ -420,36 +421,39 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
           </div>
         </div>
 
-        <button
-          onClick={handleDeleteCustomer}
-          className="inline-flex items-center gap-1.5 px-4 py-2 border border-rose-200 text-rose-600 dark:border-rose-950/40 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 text-xs font-semibold rounded-xl transition cursor-pointer self-start md:self-auto"
-        >
-          <Trash2 className="h-4 w-4" />
-          <span>Delete Customer</span>
-        </button>
+        <div className="flex shrink-0 flex-col gap-3">
+          <CustomerExcelButton customerId={customer._id} />
+          <button
+            onClick={handleDeleteCustomer}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 border border-rose-200 text-rose-600 dark:border-rose-950/40 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 text-xs font-semibold rounded-xl transition cursor-pointer"
+          >
+            <Trash2 className="h-4 w-4" />
+            <span>Delete Customer</span>
+          </button>
+        </div>
       </div>
 
       {/* Financial Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex flex-col justify-between">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <div className="bg-card border border-border p-3 sm:p-5 rounded-2xl shadow-sm flex flex-col justify-between wrap-anywhere">
           <span className="text-xs text-muted-foreground font-semibold block">Total Bills</span>
           <span className="text-xl font-extrabold text-foreground mt-1 block">
             ₹{customer.financials?.totalBills || 0}
           </span>
         </div>
-        <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex flex-col justify-between">
+        <div className="bg-card border border-border p-3 sm:p-5 rounded-2xl shadow-sm flex flex-col justify-between wrap-anywhere">
           <span className="text-xs text-muted-foreground font-semibold block">Total Paid</span>
           <span className="text-xl font-extrabold text-emerald-600 mt-1 block">
             ₹{customer.financials?.totalPaid || 0}
           </span>
         </div>
-        <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex flex-col justify-between">
-          <span className="text-xs text-muted-foreground font-semibold block">💰 Advance Left</span>
-          <span className="text-xl font-extrabold text-indigo-600 mt-1 block">
+        <div className="bg-card border border-border p-3 sm:p-5 rounded-2xl shadow-sm flex flex-col justify-between wrap-anywhere">
+          <span className="text-xs text-muted-foreground font-semibold block">Advance left</span>
+          <span className="text-xl font-extrabold text-leaf mt-1 block">
             ₹{customer.financials?.advanceBalance || 0}
           </span>
         </div>
-        <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex flex-col justify-between">
+        <div className="bg-card border border-border p-3 sm:p-5 rounded-2xl shadow-sm flex flex-col justify-between wrap-anywhere">
           <span className="text-xs text-muted-foreground font-semibold block">Amount Due (Baki)</span>
           <span className={`text-xl font-extrabold mt-1 block ${(customer.financials?.outstanding || 0) > 0 ? "text-rose-600" : "text-muted-foreground"}`}>
             ₹{customer.financials?.outstanding || 0}
@@ -458,12 +462,12 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
       </div>
 
       {/* Tabs list */}
-      <div className="flex border-b border-border gap-2 overflow-x-auto pb-px">
+      <div className="flex flex-wrap border-b border-border gap-1 pb-px">
         {(["info", "meals", "bills", "payments", "holidays"] as const).map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition whitespace-nowrap cursor-pointer ${
+            className={`px-2 sm:px-4 min-h-11 py-2.5 text-sm font-semibold border-b-2 transition whitespace-nowrap cursor-pointer ${
               activeTab === tab
                 ? "border-primary text-primary"
                 : "border-transparent text-muted-foreground hover:text-foreground"

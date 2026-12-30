@@ -3,6 +3,7 @@
 import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
+import { CustomerExcelButton } from "@/components/CustomerExcelButton";
 import { Search, UserPlus, Filter, Phone, MapPin, Eye, Edit2, Loader2, ArrowLeft, ArrowRight, User } from "lucide-react";
 import Link from "next/link";
 import useSWR, { mutate as globalMutate } from "swr";
@@ -153,7 +154,7 @@ function CustomersListContent() {
   return (
     <div className="space-y-6">
       {/* Action Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
             <h2 className="text-2xl font-bold tracking-tight">Customers</h2>
@@ -164,16 +165,19 @@ function CustomersListContent() {
             )}
           </div>
           <p className="text-sm text-muted-foreground">
-            Add customers or open a name to see tiffins, bills and payments.
+            Download monthly meal records for everyone. For one customer, open Details.
           </p>
         </div>
-        <button
-          onClick={() => setShowAddForm(true)}
-          className="inline-flex items-center gap-2 bg-primary hover:bg-primary/95 text-white font-semibold px-4 py-2.5 rounded-xl hover-lift shadow-md transition self-start cursor-pointer"
-        >
-          <UserPlus className="h-4.5 w-4.5" />
-          <span>Add Customer</span>
-        </button>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto [&>button]:grow">
+          <CustomerExcelButton />
+          <button
+            onClick={() => setShowAddForm(true)}
+            className="inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary/95 text-white text-sm font-semibold px-3 py-2.5 rounded-xl hover-lift shadow-md transition cursor-pointer"
+          >
+            <UserPlus className="h-4.5 w-4.5" />
+            <span>Add Customer</span>
+          </button>
+        </div>
       </div>
 
       {/* Filters bar */}
@@ -186,22 +190,22 @@ function CustomersListContent() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, mobile number, username..."
+            placeholder="Name, mobile or username"
             className="w-full pl-9 pr-4 py-2.5 bg-card border border-border rounded-xl focus:border-primary/30 focus:outline-none transition text-sm font-medium"
           />
         </div>
 
-        <div className="flex gap-2">
-          <div className="relative flex items-center">
+        <div className="grid grid-cols-2 gap-2 min-[480px]:flex max-[360px]:grid-cols-1">
+          <div className="relative flex min-w-0 items-center">
             <span className="absolute left-3 text-muted-foreground">
               <Filter className="h-3.5 w-3.5" />
             </span>
             <select
-              value={statusFilter}
+              aria-label="Customer status" value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="pl-8.5 pr-8 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold focus:outline-none focus:border-primary/30 appearance-none cursor-pointer"
+              className="w-full pl-8 pr-2 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold focus:outline-none focus:border-primary/30 appearance-none cursor-pointer"
             >
-              <option value="">All Statuses</option>
+              <option value="">All statuses</option>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
               <option value="pending">Pending</option>
@@ -211,13 +215,13 @@ function CustomersListContent() {
 
           <div className="relative flex items-center">
             <select
-              value={pricingFilter}
+              aria-label="Customer rate" value={pricingFilter}
               onChange={(e) => setPricingFilter(e.target.value)}
-              className="pl-3 pr-8 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold focus:outline-none focus:border-primary/30 appearance-none cursor-pointer"
+              className="w-full pl-3 pr-2 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold focus:outline-none focus:border-primary/30 appearance-none cursor-pointer"
             >
               <option value="">All Rates</option>
-              <option value="standard">Regular Customer</option>
-              <option value="special">⭐ Special Customer</option>
+              <option value="standard">Regular</option>
+              <option value="special">Special</option>
             </select>
           </div>
         </div>
@@ -433,11 +437,11 @@ function CustomersListContent() {
             {customers.map((c) => (
               <div
                 key={c._id}
-                className="bg-card border border-border rounded-2xl p-5 flex flex-col justify-between shadow-sm hover:border-primary/20 hover-lift group"
+                className="bg-card border border-border rounded-2xl p-4 flex flex-col justify-between shadow-sm hover:border-primary/20 hover-lift group"
               >
-                <div className="flex items-start gap-4">
+                <div className="flex items-start gap-3">
                   {/* Photo or Avatar */}
-                  <div className="h-12 w-12 rounded-xl bg-muted border border-border flex items-center justify-center text-zinc-600 dark:text-zinc-300 font-bold text-lg flex-shrink-0">
+                  <div className="h-11 w-11 rounded-xl bg-accent flex items-center justify-center text-primary font-bold text-lg flex-shrink-0">
                     {c.photo ? (
                       <img src={c.photo} alt={c.name} className="h-full w-full object-cover rounded-xl" />
                     ) : (
@@ -446,12 +450,12 @@ function CustomersListContent() {
                   </div>
                   <div className="min-w-0 flex-grow">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h4 className="font-bold text-base truncate group-hover:text-primary transition flex items-center gap-1">
+                      <h4 className="font-bold text-base wrap-anywhere group-hover:text-primary transition flex items-center gap-1">
                         {c.pricingType === "special" && <span className="text-amber-500 font-extrabold">⭐</span>}
                         <span>{c.name}</span>
                       </h4>
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                           c.status === "active"
                             ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400"
                             : "bg-zinc-100 text-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400"
@@ -460,16 +464,16 @@ function CustomersListContent() {
                         {c.status}
                       </span>
                       {c.pricingType === "special" && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 flex items-center gap-0.5 shadow-sm border border-amber-200 dark:border-amber-900/30">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 flex items-center gap-0.5 shadow-sm border border-amber-200 dark:border-amber-900/30">
                           ⭐ Special
                         </span>
                       )}
                       {c.dietPreference === "veg" ? (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/30">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/30">
                           Veg
                         </span>
                       ) : (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400 border border-amber-200 dark:border-amber-900/30">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400 border border-amber-200 dark:border-amber-900/30">
                           Veg & Non-Veg
                         </span>
                       )}
@@ -480,7 +484,7 @@ function CustomersListContent() {
                     <div className="space-y-1 mt-3">
                       <span className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
                         <Phone className="h-3.5 w-3.5 flex-shrink-0" />
-                        <span>{c.mobile}</span>
+                        <a className="font-bold text-leaf hover:underline" href={`tel:${c.mobile}`}>{c.mobile}</a>
                       </span>
                       <span className="flex items-center gap-2 text-xs text-muted-foreground font-medium truncate">
                         <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
@@ -490,12 +494,12 @@ function CustomersListContent() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-border pt-4 mt-4">
-                  <span className="text-[10px] text-muted-foreground">
-                    Joined: {new Date(c.joiningDate).toLocaleDateString()}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 mt-3">
+                  <span className="text-xs text-muted-foreground">
+                    Joined: {new Date(c.joiningDate).toLocaleDateString("en-IN", { dateStyle: "medium" })}
                   </span>
                   
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {c.status === "pending" && (
                       <>
                         <button
@@ -549,7 +553,7 @@ function CustomersListContent() {
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-border bg-card hover:bg-muted text-xs font-semibold rounded-lg transition"
                     >
                       <Eye className="h-3.5 w-3.5" />
-                      <span>View Details</span>
+                      <span>Details</span>
                     </Link>
                   </div>
                 </div>
@@ -559,7 +563,7 @@ function CustomersListContent() {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-border pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
               <span className="text-xs text-muted-foreground">
                 Showing Page {currentPage} of {totalPages} ({totalCustomers} total)
               </span>

@@ -145,29 +145,29 @@ export default function CustomerProfileSettings() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="p-3 bg-muted/50 rounded-xl border border-border">
-              <span className="text-[10px] text-muted-foreground block font-bold uppercase">Name</span>
-              <span className="text-sm font-bold block mt-0.5">{profile.name}</span>
+              <span className="text-xs text-muted-foreground block font-semibold">Name</span>
+              <span className="text-sm font-bold block wrap-anywhere mt-0.5">{profile.name}</span>
             </div>
             <div className="p-3 bg-muted/50 rounded-xl border border-border">
-              <span className="text-[10px] text-muted-foreground block font-bold uppercase">Username</span>
-              <span className="text-sm font-bold block mt-0.5">@{profile.username}</span>
+              <span className="text-xs text-muted-foreground block font-semibold">Username</span>
+              <span className="text-sm font-bold block wrap-anywhere mt-0.5">@{profile.username}</span>
             </div>
             {/* Note: Mobile and Address fields will render if returned by auth me */}
             {(profile as any).mobile && (
               <div className="p-3 bg-muted/50 rounded-xl border border-border">
-                <span className="text-[10px] text-muted-foreground block font-bold uppercase">Mobile Number</span>
-                <span className="text-sm font-bold block mt-0.5">{(profile as any).mobile}</span>
+                <span className="text-xs text-muted-foreground block font-semibold">Mobile Number</span>
+                <span className="text-sm font-bold block wrap-anywhere mt-0.5">{(profile as any).mobile}</span>
               </div>
             )}
             {(profile as any).address && (
               <div className="p-3 bg-muted/50 rounded-xl border border-border">
-                <span className="text-[10px] text-muted-foreground block font-bold uppercase">Address</span>
-                <span className="text-sm font-bold block mt-0.5">{(profile as any).address}</span>
+                <span className="text-xs text-muted-foreground block font-semibold">Address</span>
+                <span className="text-sm font-bold block wrap-anywhere mt-0.5">{(profile as any).address}</span>
               </div>
             )}
             {profile.dietPreference && (
               <div className="p-3 bg-muted/50 rounded-xl border border-border">
-                <span className="text-[10px] text-muted-foreground block font-bold uppercase">Food Choice</span>
+                <span className="text-xs text-muted-foreground block font-semibold">Food Choice</span>
                 <span className="text-xs font-bold block mt-1">
                   {profile.dietPreference === "veg" ? (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/30">
@@ -194,48 +194,42 @@ export default function CustomerProfileSettings() {
 
         <form onSubmit={handlePasswordChange} className="space-y-4 max-w-md">
           <div>
-            <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-              Current Password
-            </label>
+            <label className="form-label" htmlFor="Current-Password">Current Password</label>
             <input
-              type="password"
+              id="Current-Password" autoComplete="current-password" type="password"
               required
               value={oldPassword}
               onChange={(e) => setOldPassword(e.target.value)}
-              className="w-full px-3 py-2 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
+              className="form-input pl-3"
             />
           </div>
 
           <div>
-            <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-              New Password
-            </label>
+            <label className="form-label" htmlFor="New-Password">New Password</label>
             <input
-              type="password"
+              id="New-Password" autoComplete="new-password" type="password"
               required
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full px-3 py-2 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
+              className="form-input pl-3"
             />
           </div>
 
           <div>
-            <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-              Confirm New Password
-            </label>
+            <label className="form-label" htmlFor="Confirm-New-Password">Confirm New Password</label>
             <input
-              type="password"
+              id="Confirm-New-Password" autoComplete="new-password" type="password"
               required
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full px-3 py-2 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
+              className="form-input pl-3"
             />
           </div>
 
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-1.5 bg-primary hover:bg-primary/95 text-white font-semibold text-sm px-4 py-2.5 rounded-xl hover-lift shadow transition mt-2 cursor-pointer"
+            className="action w-full sm:w-auto"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             <span>Save Password</span>

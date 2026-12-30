@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useToast } from "@/components/ui/Toast";
-import { CircleDollarSign, Loader2, Link as LinkIcon, DollarSign } from "lucide-react";
+import { Wallet, Loader2, Link as LinkIcon } from "lucide-react";
 import Link from "next/link";
 import { UpiPaymentCard } from "../UpiPaymentCard";
 
@@ -69,7 +69,7 @@ export default function CustomerPaymentsHistory() {
         </div>
       ) : payments.length === 0 ? (
         <div className="bg-card border border-border p-12 text-center rounded-2xl">
-          <CircleDollarSign className="h-10 w-10 text-muted-foreground/60 mx-auto mb-3" />
+          <Wallet className="h-10 w-10 text-muted-foreground/60 mx-auto mb-3" />
           <h4 className="font-bold text-sm">No Payments Recorded</h4>
           <p className="text-xs text-muted-foreground max-w-xs mx-auto mt-1">
             No payments yet.
@@ -78,7 +78,7 @@ export default function CustomerPaymentsHistory() {
       ) : (
         <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm whitespace-nowrap">
+            <table className="record-list w-full text-left text-sm whitespace-nowrap">
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-muted-foreground text-xs font-bold uppercase">
                   <th className="px-6 py-4">Receipt Date</th>
@@ -91,21 +91,21 @@ export default function CustomerPaymentsHistory() {
               <tbody className="divide-y divide-border font-medium">
                 {payments.map((p) => (
                   <tr key={p._id} className="hover:bg-muted/10 transition">
-                    <td className="px-6 py-4">{new Date(p.paymentDate).toLocaleDateString()}</td>
-                    <td className="px-6 py-4 text-emerald-600 font-extrabold">₹{p.amount}</td>
-                    <td className="px-6 py-4 uppercase text-xs">
+                    <td data-label="Paid on" className="px-6 py-4">{new Date(p.paymentDate).toLocaleDateString("en-IN", { dateStyle: "medium" })}</td>
+                    <td data-label="Amount" className="px-6 py-4 text-emerald-600 font-extrabold">₹{p.amount}</td>
+                    <td data-label="Method" className="px-6 py-4 uppercase text-xs">
                       <span className="bg-muted px-2.5 py-1 rounded-md border border-border">
                         {p.paymentMode.replace("_", " ")}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-xs font-semibold">
+                    <td data-label="Bill" className="px-6 py-4 text-xs font-semibold">
                       {p.paymentType === "ADVANCE" ? (
                         <div className="space-y-1">
-                          <span className="text-indigo-600 font-bold block">💰 Advance</span>
+                          <span className="text-leaf font-bold block">Advance</span>
                           {p.allocations && p.allocations.length > 0 ? (
-                            <div className="space-y-0.5 text-[10px] text-muted-foreground font-semibold">
+                            <div className="space-y-0.5 text-xs text-muted-foreground font-semibold">
                               {p.allocations.map((alloc: any, idx: number) => (
-                                <div key={idx} className="flex items-center gap-1">
+                                <div key={idx} className="flex flex-wrap items-center gap-1">
                                   <span>Applied:</span>
                                   {alloc.billId ? (
                                     <Link
@@ -125,7 +125,7 @@ export default function CustomerPaymentsHistory() {
                               )}
                             </div>
                           ) : (
-                            <span className="text-emerald-600 text-[10px] font-semibold italic">Unused (₹{p.remainingAmount} available)</span>
+                            <span className="text-emerald-600 text-xs font-semibold italic">Unused (₹{p.remainingAmount} available)</span>
                           )}
                         </div>
                       ) : p.billId ? (
@@ -140,7 +140,7 @@ export default function CustomerPaymentsHistory() {
                         <span className="text-muted-foreground italic">General Balance</span>
                       )}
                     </td>
-                    <td className="px-6 py-4 text-xs text-muted-foreground">
+                    <td data-label="Remarks" className="px-6 py-4 text-xs text-muted-foreground">
                       {p.transactionReference ? (
                         <span className="block font-mono select-all">Ref: {p.transactionReference}</span>
                       ) : null}

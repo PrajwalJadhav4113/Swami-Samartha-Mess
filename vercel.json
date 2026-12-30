@@ -1,0 +1,5 @@
+{
+  "crons": [
+    { "path": "/api/cron/monthly-billing", "schedule": "0 17 28-31 * *" }
+  ]
+}
