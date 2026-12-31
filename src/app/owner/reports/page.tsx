@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useToast } from "@/components/ui/Toast";
-import { Calendar, TrendingUp, CircleDollarSign, AlertCircle, FileSpreadsheet, Loader2, Award } from "lucide-react";
+import { Calendar, TrendingUp, IndianRupee, AlertCircle, FileSpreadsheet, Loader2, Award } from "lucide-react";
 import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
 interface SummaryMetrics {
@@ -47,6 +47,13 @@ interface ReportData {
   popularItems: PopularItem[];
 }
 
+const reportNames = {
+  revenue: "Bills",
+  collections: "Payments Received",
+  outstanding: "Amount Due (Baki)",
+  popular: "Popular Items",
+};
+
 export default function ReportsAnalytics() {
   const { error, success } = useToast();
 
@@ -70,7 +77,7 @@ export default function ReportsAnalytics() {
     setLoading(true);
     try {
       const res = await fetch(`/api/owner/reports?startDate=${start}&endDate=${end}`);
-      if (!res.ok) throw new Error("Could not compile reports logs");
+      if (!res.ok) throw new Error("Could not load reports");
       const reportData = await res.json();
       setData(reportData);
     } catch (err: any) {
@@ -98,19 +105,19 @@ export default function ReportsAnalytics() {
       });
       filename = `revenue-report-${startDate}-to-${endDate}.csv`;
     } else if (type === "collections") {
-      csvContent += "Customer Name,Payment Date,Payment Mode,Reference ID,Amount (INR)\r\n";
+      csvContent += "Customer Name,Payment Date,Payment Method,Reference ID,Amount (INR)\r\n";
       data.collectionList.forEach((c) => {
         csvContent += `"${c.customerName}","${new Date(c.date).toLocaleDateString()}","${c.mode.toUpperCase()}","${c.reference}","${c.amount}"\r\n`;
       });
       filename = `collections-report-${startDate}-to-${endDate}.csv`;
     } else if (type === "outstanding") {
-      csvContent += "Customer Name,Contact Mobile,Outstanding Balance Due (INR)\r\n";
+      csvContent += "Customer Name,Mobile Number,Amount Due (INR)\r\n";
       data.outstandingPayments.forEach((o) => {
         csvContent += `"${o.customerName}","${o.mobile}","${o.outstanding}"\r\n`;
       });
-      filename = `outstanding-balances-${new Date().toISOString().split("T")[0]}.csv`;
+      filename = `amount-due-${new Date().toISOString().split("T")[0]}.csv`;
     } else if (type === "menu") {
-      csvContent += "Menu Item Name,Quantity Consumed,Total Revenue (INR)\r\n";
+      csvContent += "Item,Quantity,Total Amount (INR)\r\n";
       data.popularItems.forEach((p) => {
         csvContent += `"${p.name}","${p.quantity}","${p.revenue}"\r\n`;
       });
@@ -124,7 +131,7 @@ export default function ReportsAnalytics() {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    success(`Successfully exported "${filename}"`, "CSV Spreadsheet Exported");
+    success(`Successfully exported "${filename}"`, "Report downloaded");
   };
 
   return (
@@ -132,25 +139,25 @@ export default function ReportsAnalytics() {
       {/* Title & Date pickers */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Reports & Analytics</h2>
+          <h2 className="text-2xl font-bold tracking-tight">Reports</h2>
           <p className="text-sm text-muted-foreground">
-            Monitor financials, collect payment summaries, and track popular menu configurations.
+            Check bills, money received, dues and popular items.
           </p>
         </div>
 
         {/* Range Selector */}
-        <div className="flex items-center gap-2 self-start sm:self-auto bg-card border border-border p-1.5 rounded-xl shadow-inner">
-          <Calendar className="h-4 w-4 text-muted-foreground ml-2" />
+        <div className="grid w-full items-center gap-1 rounded-xl border border-border bg-card px-3 py-1 min-[420px]:flex sm:w-auto sm:shrink-0">
+          <Calendar className="hidden min-[420px]:block h-4 w-4 text-primary" />
           <input
             type="date"
-            value={startDate}
+            aria-label="Report start date" value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
             className="bg-transparent border-none text-xs font-semibold focus:outline-none cursor-pointer"
           />
           <span className="text-xs text-muted-foreground font-extrabold px-1">to</span>
           <input
             type="date"
-            value={endDate}
+            aria-label="Report end date" value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
             className="bg-transparent border-none text-xs font-semibold focus:outline-none cursor-pointer"
           />
@@ -160,21 +167,21 @@ export default function ReportsAnalytics() {
       {/* Aggregate metrics grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex items-center gap-4">
-          <div className="h-12 w-12 rounded-xl bg-violet-100 dark:bg-violet-950/50 flex items-center justify-center text-primary flex-shrink-0">
+          <div className="h-12 w-12 rounded-xl bg-accent flex items-center justify-center text-primary flex-shrink-0">
             <TrendingUp className="h-5 w-5" />
           </div>
           <div>
-            <span className="text-xs text-muted-foreground font-semibold block">Total Sales Revenue</span>
+            <span className="text-xs text-muted-foreground font-semibold block">Total Billed</span>
             <span className="text-2xl font-bold block mt-0.5">₹{data?.summary.totalRevenue || 0}</span>
           </div>
         </div>
 
         <div className="bg-card border border-border p-5 rounded-2xl shadow-sm hover-lift flex items-center gap-4">
           <div className="h-12 w-12 rounded-xl bg-emerald-100 dark:bg-emerald-950/50 flex items-center justify-center text-emerald-600 flex-shrink-0">
-            <CircleDollarSign className="h-5 w-5" />
+            <IndianRupee className="h-5 w-5" />
           </div>
           <div>
-            <span className="text-xs text-muted-foreground font-semibold block">Payments Collected</span>
+            <span className="text-xs text-muted-foreground font-semibold block">Payments Received (Jama)</span>
             <span className="text-2xl font-bold text-emerald-600 block mt-0.5">₹{data?.summary.totalCollected || 0}</span>
           </div>
         </div>
@@ -184,7 +191,7 @@ export default function ReportsAnalytics() {
             <AlertCircle className="h-5 w-5" />
           </div>
           <div>
-            <span className="text-xs text-muted-foreground font-semibold block">Net Outstanding Debt</span>
+            <span className="text-xs text-muted-foreground font-semibold block">Amount Due (Baki)</span>
             <span className="text-2xl font-bold text-rose-600 block mt-0.5">₹{data?.summary.netOutstanding || 0}</span>
           </div>
         </div>
@@ -193,42 +200,37 @@ export default function ReportsAnalytics() {
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 gap-3">
           <Loader2 className="h-8 w-8 text-primary animate-spin" />
-          <p className="text-sm text-muted-foreground">Compiling reports metrics...</p>
+          <p className="text-sm text-muted-foreground">Loading reports...</p>
         </div>
       ) : !data ? null : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Sub Navigation Left side */}
-          <div className="lg:col-span-3 space-y-1">
+          <div className="lg:col-span-3 grid grid-cols-2 gap-2 lg:block lg:space-y-2">
             {(["revenue", "collections", "outstanding", "popular"] as const).map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveSubTab(tab)}
                 className={`w-full text-left px-4 py-3 rounded-xl text-sm font-semibold transition flex items-center justify-between cursor-pointer ${
                   activeSubTab === tab
-                    ? "bg-primary text-white shadow-sm glow-primary"
+                    ? "bg-primary text-white shadow-sm"
                     : "bg-card border border-border hover:bg-muted text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <span>
-                  {tab === "revenue" && "Revenue Logs"}
-                  {tab === "collections" && "Collections Ledger"}
-                  {tab === "outstanding" && "Outstanding Debts"}
-                  {tab === "popular" && "Popular Menu Items"}
-                </span>
+                <span>{reportNames[tab]}</span>
               </button>
             ))}
           </div>
 
           {/* Detailed Lists Right Side */}
-          <div className="lg:col-span-9 bg-card border border-border p-6 rounded-2xl shadow-sm space-y-4">
+          <div className="min-w-0 lg:col-span-9 bg-card border border-border p-6 rounded-2xl shadow-sm space-y-4">
             {/* Tab header action */}
             <div className="flex items-center justify-between border-b border-border pb-4">
               <div>
                 <h4 className="font-bold text-base capitalize">
-                  {activeSubTab === "popular" ? "Menu Popularity Index" : `${activeSubTab} Report`}
+                  {reportNames[activeSubTab]}
                 </h4>
                 <span className="text-xs text-muted-foreground">
-                  {activeSubTab === "outstanding" ? "Current all-time balances outstanding" : `Showing records from ${startDate} to ${endDate}`}
+                  {activeSubTab === "outstanding" ? "All unpaid amounts, including older bills" : `Showing records from ${startDate} to ${endDate}`}
                 </span>
               </div>
               <button
@@ -236,7 +238,7 @@ export default function ReportsAnalytics() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-border bg-card hover:bg-muted text-xs font-semibold rounded-lg transition cursor-pointer"
               >
                 <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                <span>Export Excel/CSV</span>
+                <span>Download CSV</span>
               </button>
             </div>
 
@@ -245,7 +247,7 @@ export default function ReportsAnalytics() {
               {/* Revenue logs list */}
               {activeSubTab === "revenue" && (
                 data.revenueList.length === 0 ? (
-                  <p className="text-xs text-muted-foreground py-10 text-center">No invoices generated within selected range.</p>
+                  <p className="text-xs text-muted-foreground py-10 text-center">No bills for these dates.</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs md:text-sm font-medium">
@@ -253,7 +255,7 @@ export default function ReportsAnalytics() {
                         <tr className="border-b border-border text-muted-foreground font-bold uppercase text-[10px]">
                           <th className="pb-3">Bill Number</th>
                           <th className="pb-3">Customer Name</th>
-                          <th className="pb-3">Generated Date</th>
+                          <th className="pb-3">Bill Date</th>
                           <th className="pb-3">Amount</th>
                           <th className="pb-3">Payment Status</th>
                         </tr>
@@ -285,7 +287,7 @@ export default function ReportsAnalytics() {
               {/* Collections ledger list */}
               {activeSubTab === "collections" && (
                 data.collectionList.length === 0 ? (
-                  <p className="text-xs text-muted-foreground py-10 text-center">No transaction entries found within selected range.</p>
+                  <p className="text-xs text-muted-foreground py-10 text-center">No payments for these dates.</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs md:text-sm font-medium">
@@ -321,7 +323,7 @@ export default function ReportsAnalytics() {
               {/* Outstanding debts list */}
               {activeSubTab === "outstanding" && (
                 data.outstandingPayments.length === 0 ? (
-                  <p className="text-xs text-muted-foreground py-10 text-center">Excellent! Zero outstanding client balances.</p>
+                  <p className="text-xs text-muted-foreground py-10 text-center">All customers have paid.</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs md:text-sm font-medium">
@@ -329,7 +331,7 @@ export default function ReportsAnalytics() {
                         <tr className="border-b border-border text-muted-foreground font-bold uppercase text-[10px]">
                           <th className="pb-3">Customer Name</th>
                           <th className="pb-3">Contact Mobile</th>
-                          <th className="pb-3 text-right">Balance Outstanding</th>
+                          <th className="pb-3 text-right">Amount Due</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border">
@@ -349,7 +351,7 @@ export default function ReportsAnalytics() {
               {/* Popular items charts */}
               {activeSubTab === "popular" && (
                 data.popularItems.length === 0 ? (
-                  <p className="text-xs text-muted-foreground py-10 text-center">No meals recorded within dates to calculate popularity.</p>
+                  <p className="text-xs text-muted-foreground py-10 text-center">No tiffin entries for these dates.</p>
                 ) : (
                   <div className="space-y-6">
                     {/* Visual Bar chart */}
@@ -377,8 +379,8 @@ export default function ReportsAnalytics() {
                         <thead>
                           <tr className="border-b border-border text-muted-foreground font-bold uppercase text-[10px]">
                             <th className="pb-3">Menu Item</th>
-                            <th className="pb-3">Total Quantity Consumed</th>
-                            <th className="pb-3 text-right">Tally Revenue</th>
+                            <th className="pb-3">Total Quantity</th>
+                            <th className="pb-3 text-right">Total Amount</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border">

@@ -1,26 +1,31 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { PlusCircle, Edit2, Trash2, Check, X, Loader2, Menu as MenuIcon, CircleDollarSign } from "lucide-react";
+import useSWR from "swr";
+
+const fetcher = (url: string) => fetch(url).then((r) => { if (!r.ok) throw new Error("Fetch failed"); return r.json(); });
+export const MENU_KEY = "/api/owner/menu";
 
 interface MenuItem {
   _id: string;
   name: string;
   category: string;
   price: number;
+  specialPrice: number;
   isActive: boolean;
 }
 
 export default function MenuMaster() {
   const { success, error } = useToast();
-  const [items, setItems] = useState<MenuItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [activePricingTab, setActivePricingTab] = useState<"normal" | "special">("normal");
 
   // Form states
   const [name, setName] = useState("");
   const [category, setCategory] = useState("Tiffin");
   const [price, setPrice] = useState("");
+  const [specialPrice, setSpecialPrice] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -29,55 +34,38 @@ export default function MenuMaster() {
   const [editName, setEditName] = useState("");
   const [editCategory, setEditCategory] = useState("");
   const [editPrice, setEditPrice] = useState("");
+  const [editSpecialPrice, setEditSpecialPrice] = useState("");
   const [editIsActive, setEditIsActive] = useState(true);
   const [updating, setUpdating] = useState(false);
 
-  const fetchMenuItems = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/owner/menu");
-      if (!res.ok) throw new Error("Failed to fetch menu list");
-      const data = await res.json();
-      setItems(data);
-    } catch (err: any) {
-      error(err.message || "Failed to load menu items");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchMenuItems();
-  }, []);
+  // ── SWR ──────────────────────────────────────────────────────────────────────
+  const { data: items = [], isLoading: loading, mutate: mutateMenu } =
+    useSWR<MenuItem[]>(MENU_KEY, fetcher, {
+      revalidateOnFocus: true,
+      dedupingInterval: 15000, // menu items rarely change — 15s dedup
+    });
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !price) {
-      error("Name and Price are required fields");
-      return;
-    }
+    if (!name || !price) { error("Name and Price are required fields"); return; }
     const numPrice = parseFloat(price);
-    if (isNaN(numPrice) || numPrice < 0) {
-      error("Price must be a valid positive number");
-      return;
-    }
+    if (isNaN(numPrice) || numPrice < 0) { error("Price must be a valid positive number"); return; }
+    const numSpecialPrice = specialPrice ? parseFloat(specialPrice) : 0;
+    if (isNaN(numSpecialPrice) || numSpecialPrice < 0) { error("Special Price must be a valid positive number"); return; }
 
     setSubmitting(true);
     try {
       const res = await fetch("/api/owner/menu", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, category, price: numPrice }),
+        body: JSON.stringify({ name, category, price: numPrice, specialPrice: numSpecialPrice }),
       });
-
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to add menu item");
 
       success(`Menu item "${name}" created!`);
-      setName("");
-      setPrice("");
-      setShowAddForm(false);
-      fetchMenuItems();
+      setName(""); setPrice(""); setSpecialPrice(""); setShowAddForm(false);
+      mutateMenu(); // invalidate & re-fetch
     } catch (err: any) {
       error(err.message || "Error adding menu item");
     } finally {
@@ -90,48 +78,51 @@ export default function MenuMaster() {
     setEditName(item.name);
     setEditCategory(item.category);
     setEditPrice(item.price.toString());
+    setEditSpecialPrice(item.specialPrice ? item.specialPrice.toString() : "");
     setEditIsActive(item.isActive);
   };
 
   const handleSaveEdit = async (id: string) => {
-    if (!editName || !editPrice) {
-      error("Name and Price cannot be blank");
-      return;
-    }
+    if (!editName || !editPrice) { error("Name and Price cannot be blank"); return; }
     const numPrice = parseFloat(editPrice);
-    if (isNaN(numPrice) || numPrice < 0) {
-      error("Price must be a valid positive number");
-      return;
-    }
+    if (isNaN(numPrice) || numPrice < 0) { error("Price must be a valid positive number"); return; }
+    const numSpecialPrice = editSpecialPrice ? parseFloat(editSpecialPrice) : 0;
+    if (isNaN(numSpecialPrice) || numSpecialPrice < 0) { error("Special Price must be a valid positive number"); return; }
+
+    // Optimistic update
+    mutateMenu(
+      (prev) => prev?.map((item) =>
+        item._id === id
+          ? { ...item, name: editName, category: editCategory, price: numPrice, specialPrice: numSpecialPrice, isActive: editIsActive }
+          : item
+      ),
+      false
+    );
+    setEditingId(null);
 
     setUpdating(true);
     try {
       const res = await fetch(`/api/owner/menu/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: editName,
-          category: editCategory,
-          price: numPrice,
-          isActive: editIsActive,
-        }),
+        body: JSON.stringify({ name: editName, category: editCategory, price: numPrice, specialPrice: numSpecialPrice, isActive: editIsActive }),
       });
-
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to update item");
-
       success(`Menu item "${editName}" updated successfully`);
-      setEditingId(null);
-      fetchMenuItems();
+      mutateMenu(); // confirm with server data
     } catch (err: any) {
-      error(err.message || "Error saving menu item modifications");
+      error(err.message || "Could not save changes");
+      mutateMenu(); // roll back optimistic update
     } finally {
       setUpdating(false);
     }
   };
 
   const handleDeleteItem = async (id: string, itemName: string) => {
-    if (!confirm(`Are you sure you want to delete "${itemName}"? This will impact pricing configs for future records.`)) return;
+    if (!confirm(`Are you sure you want to delete "${itemName}"? This item will no longer be available for new entries.`)) return;
+    // Optimistic remove
+    mutateMenu((prev) => prev?.filter((item) => item._id !== id), false);
     try {
       const res = await fetch(`/api/owner/menu/${id}`, { method: "DELETE" });
       if (!res.ok) {
@@ -139,27 +130,35 @@ export default function MenuMaster() {
         throw new Error(data.error || "Failed to delete item");
       }
       success(`Menu item "${itemName}" deleted successfully`);
-      fetchMenuItems();
+      mutateMenu(); // confirm with server
     } catch (err: any) {
       error(err.message || "Error deleting item");
+      mutateMenu(); // roll back
     }
   };
 
   const handleToggleStatus = async (item: MenuItem) => {
+    const newStatus = !item.isActive;
+    // Optimistic flip
+    mutateMenu(
+      (prev) => prev?.map((i) => i._id === item._id ? { ...i, isActive: newStatus } : i),
+      false
+    );
     try {
       const res = await fetch(`/api/owner/menu/${item._id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isActive: !item.isActive }),
+        body: JSON.stringify({ isActive: newStatus }),
       });
       if (res.ok) {
-        success(`"${item.name}" is now ${!item.isActive ? "Active" : "Inactive"}`);
-        fetchMenuItems();
+        success(`"${item.name}" is now ${newStatus ? "Active" : "Inactive"}`);
+        mutateMenu(); // confirm with server
       } else {
         throw new Error();
       }
     } catch (err) {
-      error("Failed to toggle status");
+      error("Could not change status");
+      mutateMenu(); // roll back
     }
   };
 
@@ -168,9 +167,9 @@ export default function MenuMaster() {
       {/* Title Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Menu Master</h2>
+          <h2 className="text-2xl font-bold tracking-tight">Menu & Rates</h2>
           <p className="text-sm text-muted-foreground">
-            Configure items and prices dynamically. Add unlimited new items without modifying code.
+            Add tiffins and extra items. Set regular and special rates.
           </p>
         </div>
         <button
@@ -187,7 +186,7 @@ export default function MenuMaster() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 backdrop-blur-sm p-4">
           <div className="w-full max-w-md bg-card border border-border rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="px-6 py-4 border-b border-border flex items-center justify-between">
-              <h3 className="font-bold text-base">New Menu Configuration</h3>
+              <h3 className="font-bold text-base">Add Menu Item</h3>
               <button
                 onClick={() => setShowAddForm(false)}
                 className="text-muted-foreground hover:text-foreground text-sm font-semibold px-2 py-1 rounded-lg hover:bg-muted"
@@ -211,8 +210,8 @@ export default function MenuMaster() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className="col-span-2 sm:col-span-1">
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
                     Category
                   </label>
@@ -223,20 +222,32 @@ export default function MenuMaster() {
                   >
                     <option value="Tiffin">Tiffin</option>
                     <option value="Extra">Extra</option>
-                    <option value="Beverage">Beverage</option>
+                    <option value="Beverage">Drink</option>
                     <option value="Sweet">Sweet</option>
                   </select>
                 </div>
                 <div>
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                    Price (₹)
+                    Regular (₹)
                   </label>
                   <input
                     type="number"
                     required
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
-                    placeholder="e.g. 60"
+                    placeholder="e.g. 80"
+                    className="w-full px-3 py-2 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
+                    Special (₹)
+                  </label>
+                  <input
+                    type="number"
+                    value={specialPrice}
+                    onChange={(e) => setSpecialPrice(e.target.value)}
+                    placeholder={price || "e.g. 60"}
                     className="w-full px-3 py-2 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
                   />
                 </div>
@@ -256,7 +267,7 @@ export default function MenuMaster() {
                   className="px-4 py-2 bg-primary hover:bg-primary/95 text-white font-semibold text-sm rounded-xl hover-lift shadow transition flex items-center gap-1.5 cursor-pointer"
                 >
                   {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  <span>Save Configuration</span>
+                  <span>Save</span>
                 </button>
               </div>
             </form>
@@ -265,17 +276,41 @@ export default function MenuMaster() {
       )}
 
       {/* Menu list Table */}
+      {/* Tabs */}
+      <div className="flex border-b border-border gap-2 pb-px">
+        <button
+          onClick={() => setActivePricingTab("normal")}
+          className={`px-4 py-2.5 text-sm font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
+            activePricingTab === "normal"
+              ? "border-primary text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Regular Rates
+        </button>
+        <button
+          onClick={() => setActivePricingTab("special")}
+          className={`px-4 py-2.5 text-sm font-bold border-b-2 transition whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+            activePricingTab === "special"
+              ? "border-amber-500 text-amber-600 dark:text-amber-500"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <span>⭐ Special Rates</span>
+        </button>
+      </div>
+
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 gap-3">
           <Loader2 className="h-8 w-8 text-primary animate-spin" />
-          <p className="text-sm text-muted-foreground">Loading menu configuration...</p>
+          <p className="text-sm text-muted-foreground">Loading menu...</p>
         </div>
       ) : items.length === 0 ? (
         <div className="bg-card border border-border p-12 text-center rounded-2xl">
           <MenuIcon className="h-10 w-10 text-muted-foreground/60 mx-auto mb-3" />
-          <h4 className="font-bold text-sm">No Menu Items Configured</h4>
+          <h4 className="font-bold text-sm">No Items Yet</h4>
           <p className="text-xs text-muted-foreground max-w-xs mx-auto mt-1">
-            Build your active prices master. Register your first item using the button above.
+            Tap Add Menu Item to enter your first item and rate.
           </p>
         </div>
       ) : (
@@ -287,7 +322,9 @@ export default function MenuMaster() {
                 <tr className="border-b border-border bg-muted/30 text-muted-foreground text-xs font-bold uppercase">
                   <th className="px-6 py-4">Item Name</th>
                   <th className="px-6 py-4">Category</th>
-                  <th className="px-6 py-4">Price (₹)</th>
+                  <th className="px-6 py-4">
+                    {activePricingTab === "special" ? "Special Rate (₹)" : "Regular Rate (₹)"}
+                  </th>
                   <th className="px-6 py-4">Active Status</th>
                   <th className="px-6 py-4 text-right">Actions</th>
                 </tr>
@@ -320,7 +357,7 @@ export default function MenuMaster() {
                           >
                             <option value="Tiffin">Tiffin</option>
                             <option value="Extra">Extra</option>
-                            <option value="Beverage">Beverage</option>
+                            <option value="Beverage">Drink</option>
                             <option value="Sweet">Sweet</option>
                           </select>
                         ) : (
@@ -332,14 +369,31 @@ export default function MenuMaster() {
 
                       <td className="px-6 py-4">
                         {isEditing ? (
-                          <input
-                            type="number"
-                            value={editPrice}
-                            onChange={(e) => setEditPrice(e.target.value)}
-                            className="px-2.5 py-1.5 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none text-sm font-semibold w-24"
-                          />
+                          <div className="flex gap-2">
+                            <div>
+                              <span className="text-xs text-muted-foreground block mb-0.5 font-bold uppercase">Normal</span>
+                              <input
+                                type="number"
+                                value={editPrice}
+                                onChange={(e) => setEditPrice(e.target.value)}
+                                className="px-2 py-1 bg-muted border border-transparent rounded focus:border-primary/20 focus:bg-card focus:outline-none text-xs font-bold w-16 text-center"
+                              />
+                            </div>
+                            <div>
+                              <span className="text-xs text-muted-foreground block mb-0.5 font-bold uppercase">Special</span>
+                              <input
+                                type="number"
+                                placeholder={editPrice}
+                                value={editSpecialPrice}
+                                onChange={(e) => setEditSpecialPrice(e.target.value)}
+                                className="px-2 py-1 bg-muted border border-transparent rounded focus:border-primary/20 focus:bg-card focus:outline-none text-xs font-bold w-16 text-center"
+                              />
+                            </div>
+                          </div>
                         ) : (
-                          <span className="text-emerald-600 font-extrabold">₹{item.price}</span>
+                          <span className={`${activePricingTab === "special" ? "text-amber-600 dark:text-amber-400" : "text-emerald-600"} font-extrabold`}>
+                            ₹{activePricingTab === "special" ? (item.specialPrice || item.price) : item.price}
+                          </span>
                         )}
                       </td>
 
@@ -358,7 +412,7 @@ export default function MenuMaster() {
                         ) : (
                           <button
                             onClick={() => handleToggleStatus(item)}
-                            className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full cursor-pointer transition ${
+                            className={`text-xs font-bold px-2.5 py-0.5 rounded-full cursor-pointer transition ${
                               item.isActive
                                 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400"
                                 : "bg-zinc-100 text-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400"
@@ -430,10 +484,10 @@ export default function MenuMaster() {
                           className="px-2.5 py-1.5 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none text-sm font-semibold w-full"
                         />
                       ) : (
-                        <span className="font-bold text-sm block truncate">{item.name}</span>
+                        <span className="font-bold text-base block wrap-anywhere">{item.name}</span>
                       )}
                       
-                      <div className="flex gap-2 mt-1.5">
+                      <div className="flex flex-wrap items-center gap-2 mt-1.5">
                         {isEditing ? (
                           <select
                             value={editCategory}
@@ -442,11 +496,11 @@ export default function MenuMaster() {
                           >
                             <option value="Tiffin">Tiffin</option>
                             <option value="Extra">Extra</option>
-                            <option value="Beverage">Beverage</option>
+                            <option value="Beverage">Drink</option>
                             <option value="Sweet">Sweet</option>
                           </select>
                         ) : (
-                          <span className="text-[10px] font-bold bg-muted px-2 py-0.5 rounded border border-border">
+                          <span className="text-xs font-bold bg-muted px-2 py-0.5 rounded border border-border">
                             {item.category}
                           </span>
                         )}
@@ -454,7 +508,7 @@ export default function MenuMaster() {
                         {!isEditing && (
                           <button
                             onClick={() => handleToggleStatus(item)}
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded cursor-pointer transition ${
+                            className={`min-h-10 text-xs font-bold px-3 py-1 rounded-lg cursor-pointer transition ${
                               item.isActive
                                 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400"
                                 : "bg-zinc-100 text-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400"
@@ -468,14 +522,31 @@ export default function MenuMaster() {
 
                     <div className="text-right flex-shrink-0">
                       {isEditing ? (
-                        <input
-                          type="number"
-                          value={editPrice}
-                          onChange={(e) => setEditPrice(e.target.value)}
-                          className="px-2 py-1.5 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none text-sm font-semibold w-16 text-right"
-                        />
+                        <div className="space-y-1.5 text-left">
+                          <div>
+                            <span className="text-xs text-muted-foreground block font-bold uppercase">Normal</span>
+                            <input
+                              type="number"
+                              value={editPrice}
+                              onChange={(e) => setEditPrice(e.target.value)}
+                              className="px-2 py-1 bg-muted border border-transparent rounded text-sm font-bold w-22 text-right focus:outline-none focus:bg-card"
+                            />
+                          </div>
+                          <div>
+                            <span className="text-xs text-muted-foreground block font-bold uppercase">Special</span>
+                            <input
+                              type="number"
+                              placeholder={editPrice}
+                              value={editSpecialPrice}
+                              onChange={(e) => setEditSpecialPrice(e.target.value)}
+                              className="px-2 py-1 bg-muted border border-transparent rounded text-sm font-bold w-22 text-right focus:outline-none focus:bg-card"
+                            />
+                          </div>
+                        </div>
                       ) : (
-                        <span className="text-emerald-600 font-extrabold text-sm block">₹{item.price}</span>
+                        <span className={`${activePricingTab === "special" ? "text-amber-600 dark:text-amber-400" : "text-emerald-600"} font-extrabold text-sm block`}>
+                          ₹{activePricingTab === "special" ? (item.specialPrice || item.price) : item.price}
+                        </span>
                       )}
                     </div>
                   </div>

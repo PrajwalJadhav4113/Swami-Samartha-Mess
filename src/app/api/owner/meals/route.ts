@@ -59,9 +59,11 @@ export async function GET(request: Request) {
       return {
         customerId: cId,
         customerName: c.name,
+        pricingType: c.pricingType || "standard",
         morningMeal: record?.morningMeal || "none",
         nightMeal: record?.nightMeal || "none",
         notes: record?.notes || "",
+        dietPreference: c.dietPreference || "both",
         extras: extras.map((e) => ({
           menuItemId: e.menuItemId.toString(),
           name: e.name,
@@ -96,25 +98,64 @@ export async function POST(request: Request) {
 
     // Fetch current prices of active menu items for snapshots
     const menuItems = await MenuItem.find({ isActive: true });
-    const pricesMap = new Map(menuItems.map((m) => [m.name, m.price]));
+    const normalPricesMap = new Map(menuItems.map((m) => [m.name, m.price]));
+    const specialPricesMap = new Map(menuItems.map((m) => [m.name, m.specialPrice || m.price]));
+    const menuItemsMap = new Map(menuItems.map((m) => [m._id.toString(), m]));
 
-    const morningFullPrice = pricesMap.get("Morning Full Tiffin") || 80;
-    const morningHalfPrice = pricesMap.get("Morning Half Tiffin") || 50;
-    const nightFullPrice = pricesMap.get("Night Full Tiffin") || 80;
-    const nightHalfPrice = pricesMap.get("Night Half Tiffin") || 50;
+    // Fetch active customers to check their pricing profiles
+    const customers = await Customer.find({ status: "active" });
+    const customersMap = new Map(customers.map((c) => [c._id.toString(), c]));
+
+    // A sheet save resubmits the full day, including extras already on an invoice.
+    const billedExtras = await DailyMealItem.find({
+      date: targetDate,
+      $or: [{ billId: { $ne: null } }, { billingStatus: "BILLED" }],
+    });
+    const billedQty = new Map<string, number>();
+    for (const item of billedExtras) {
+      const key = item.customerId + "/" + item.menuItemId;
+      billedQty.set(key, (billedQty.get(key) ?? 0) + item.quantity);
+    }
+    const remainingExtras = records.map(record => {
+      const extras = Array.isArray(record.extras) ? record.extras : [];
+      return extras.map((extra: { menuItemId: string; quantity: number }) => {
+        const key = record.customerId + "/" + extra.menuItemId;
+        const quantity = Number(extra.quantity);
+        const billed = billedQty.get(key) ?? 0;
+        const included = Math.min(billed, quantity);
+        billedQty.set(key, billed - included);
+        return { ...extra, quantity: quantity - included };
+      });
+    });
+    const submitted = new Set(records.map(record => String(record.customerId)));
+    if (billedExtras.some(item => submitted.has(String(item.customerId)) &&
+      (billedQty.get(item.customerId + "/" + item.menuItemId) ?? 0) > 0)) {
+      return NextResponse.json({ error: "This extra item is already on a bill. Open the bill to make changes." }, { status: 409 });
+    }
 
     // Process each customer record
-    for (const record of records) {
-      const { customerId, morningMeal, nightMeal, notes, extras } = record;
+    for (const [index, record] of records.entries()) {
+      const { customerId, morningMeal, nightMeal, notes } = record;
+      const extras = remainingExtras[index];
+      const customer = customersMap.get(customerId.toString());
+      const isSpecial = customer && customer.pricingType === "special";
+
+      // Determine base prices based on customer's pricing type
+      const activePrices = isSpecial ? specialPricesMap : normalPricesMap;
+
+      const mFull = activePrices.get("Morning Full Tiffin") || 80;
+      const mHalf = activePrices.get("Morning Half Tiffin") || 50;
+      const nFull = activePrices.get("Night Full Tiffin") || 80;
+      const nHalf = activePrices.get("Night Half Tiffin") || 50;
 
       // 1. Determine price snapshot based on meal selection
       let morningPrice = 0;
-      if (morningMeal === "full") morningPrice = morningFullPrice;
-      else if (morningMeal === "half") morningPrice = morningHalfPrice;
+      if (morningMeal === "full") morningPrice = mFull;
+      else if (morningMeal === "half") morningPrice = mHalf;
 
       let nightPrice = 0;
-      if (nightMeal === "full") nightPrice = nightFullPrice;
-      else if (nightMeal === "half") nightPrice = nightHalfPrice;
+      if (nightMeal === "full") nightPrice = nFull;
+      else if (nightMeal === "half") nightPrice = nHalf;
 
       // 2. Upsert DailyMealRecord
       await DailyMealRecord.findOneAndUpdate(
@@ -126,25 +167,35 @@ export async function POST(request: Request) {
           nightPrice,
           notes,
         },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: "after" }
       );
 
-      // 3. Clear existing extra items for this customer on this day
-      await DailyMealItem.deleteMany({ customerId, date: targetDate });
+      // 3. Replace only the unbilled quantities and retain invoice links
+      await DailyMealItem.deleteMany({ customerId, date: targetDate, billId: null, billingStatus: { $ne: "BILLED" } });
 
       // 4. Save new extra items
       if (extras && Array.isArray(extras) && extras.length > 0) {
         const itemsToSave = extras
           .filter((ext: any) => ext.menuItemId && ext.quantity > 0)
-          .map((ext: any) => ({
-            customerId,
-            date: targetDate,
-            menuItemId: ext.menuItemId,
-            name: ext.name,
-            price: ext.price,
-            quantity: ext.quantity,
-            notes: ext.notes || "",
-          }));
+          .map((ext: any) => {
+            const mItem = menuItemsMap.get(ext.menuItemId.toString());
+            let price = 0;
+            if (mItem) {
+              price = isSpecial ? (mItem.specialPrice || mItem.price) : mItem.price;
+            } else {
+              price = ext.price || 0;
+            }
+
+            return {
+              customerId,
+              date: targetDate,
+              menuItemId: ext.menuItemId,
+              name: mItem ? mItem.name : ext.name,
+              price,
+              quantity: ext.quantity,
+              notes: ext.notes || "",
+            };
+          });
 
         if (itemsToSave.length > 0) {
           await DailyMealItem.insertMany(itemsToSave);

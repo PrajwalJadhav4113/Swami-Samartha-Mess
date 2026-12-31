@@ -3,8 +3,12 @@
 import React, { useState, useEffect, use } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
-import { ArrowLeft, Printer, Download, Loader2, CreditCard, QrCode } from "lucide-react";
+import { ArrowLeft, Printer, Download, Loader2 } from "lucide-react";
+import { UpiPaymentCard } from "../../UpiPaymentCard";
+import { useBusinessSettings } from "@/lib/useBusinessSettings";
 import Link from "next/link";
+import { InvoiceTotals } from "@/components/InvoiceTotals";
+import { formatBillingPeriod } from "@/lib/date-utils";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -22,7 +26,27 @@ interface ExtraItemDetail {
   amount: number;
 }
 
+interface DailyRecord {
+  date: string;
+  dayOfWeek: string;
+  morningMeal: "none" | "half" | "full";
+  morningPrice: number;
+  nightMeal: "none" | "half" | "full";
+  nightPrice: number;
+  isHoliday: boolean;
+  holidayReason?: string;
+  extras: {
+    name: string;
+    quantity: number;
+    price: number;
+    amount: number;
+  }[];
+  totalPrice: number;
+}
+
 interface BillData {
+  isCarriedForward?: boolean;
+  carriedForwardTo?: string;
   _id: string;
   billNumber: string;
   customerId: {
@@ -30,6 +54,7 @@ interface BillData {
     name: string;
     mobile: string;
     address: string;
+    pricingType?: "standard" | "special";
   };
   billingPeriodStart: string;
   billingPeriodEnd: string;
@@ -39,19 +64,16 @@ interface BillData {
   advancePayment: number;
   previousBalance: number;
   finalTotal: number;
+  originalTotal?: number;
+  adjustmentAmount?: number;
+  isAdjusted?: boolean;
   paymentStatus: string;
   amountPaid: number;
   notes?: string;
   createdAt: string;
+  dailyRecords?: DailyRecord[];
 }
 
-interface BusinessSettings {
-  messName: string;
-  address: string;
-  contactNumber: string;
-  upiId?: string;
-  upiQrCode?: string;
-}
 
 export default function CustomerBillDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -59,36 +81,26 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
   const { error } = useToast();
 
   const [bill, setBill] = useState<BillData | null>(null);
-  const [settings, setSettings] = useState<BusinessSettings | null>(null);
+  const { data: settings, isLoading: loadingSettings } = useBusinessSettings();
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function loadBillAndSettings() {
+    async function loadBill() {
       setLoading(true);
       try {
-        const billRes = await fetch(`/api/customer/bills`); // Fetching customer bills list checks security
-        if (!billRes.ok) throw new Error("Invoice list not loadable");
-        const list: BillData[] = await billRes.json();
-        const found = list.find((b) => b._id === id);
-        
-        if (!found) {
-          throw new Error("Invoice not found or unauthorized access");
-        }
+        const billRes = await fetch(`/api/customer/bills/${id}`);
+        if (!billRes.ok) throw new Error("Bill not found or unauthorized access");
+        const found = await billRes.json();
         setBill(found);
 
-        const settingsRes = await fetch("/api/owner/settings");
-        if (settingsRes.ok) {
-          const settingsData = await settingsRes.json();
-          setSettings(settingsData);
-        }
       } catch (err: any) {
-        error(err.message || "Failed to load invoice details");
+        error(err.message || "Failed to load bill details");
         router.push("/customer/bills");
       } finally {
         setLoading(false);
       }
     }
-    loadBillAndSettings();
+    loadBill();
   }, [id, error, router]);
 
   const handlePrint = () => {
@@ -101,7 +113,7 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
     const doc = new jsPDF();
     const messTitle = settings?.messName || "Swami Samartha Mess";
     const messAddr = settings?.address || "123, Main Street, Pune, Maharashtra";
-    const messPhone = settings?.contactNumber || "+91 9876543210";
+    const messPhone = settings?.contactNumber;
 
     // Header Mess branding
     doc.setFontSize(20);
@@ -111,7 +123,7 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
     doc.text(messAddr, 14, 26);
-    doc.text(`Contact: ${messPhone}`, 14, 31);
+    if (messPhone) doc.text(`Contact: ${messPhone}`, 14, 31);
 
     // Divider Line
     doc.setDrawColor(200, 200, 200);
@@ -120,14 +132,12 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
     // Invoice Meta details
     doc.setFontSize(10);
     doc.setFont("helvetica", "bold");
-    doc.text(`INVOICE STATEMENT: ${bill.billNumber}`, 14, 45);
+    doc.text(`BILL NO.: ${bill.billNumber}`, 14, 45);
 
     doc.setFont("helvetica", "normal");
     doc.text(`Bill Date: ${new Date(bill.createdAt).toLocaleDateString()}`, 14, 51);
     doc.text(
-      `Billing Cycle: ${new Date(bill.billingPeriodStart).toLocaleDateString()} - ${new Date(
-        bill.billingPeriodEnd
-      ).toLocaleDateString()}`,
+      `Billing Cycle: ${formatBillingPeriod(bill.billingPeriodStart, bill.billingPeriodEnd)}`,
       14,
       57
     );
@@ -140,36 +150,49 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
     doc.text(`Mobile: ${bill.customerId?.mobile || "-"}`, 120, 57);
     doc.text(`Address: ${bill.customerId?.address || "-"}`, 120, 63);
 
-    // Itemized Table Columns
+    // 3. Daily Ledger Table Columns
     const tableBody: any[] = [];
 
-    // Add meals
-    bill.mealDetails.forEach((m) => {
-      let label = m.type;
-      if (m.type === "morning_full") label = "Morning Full Tiffin";
-      else if (m.type === "morning_half") label = "Morning Half Tiffin";
-      else if (m.type === "night_full") label = "Night Full Tiffin";
-      else if (m.type === "night_half") label = "Night Half Tiffin";
+    bill.dailyRecords?.forEach((record) => {
+      const dateObj = new Date(record.date);
+      const formattedDate = `${dateObj.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+      })} (${record.dayOfWeek.substring(0, 3)})`;
 
-      tableBody.push([label, m.quantity, `Rs. ${m.rate}`, `Rs. ${m.amount}`]);
+      let mealsText = "";
+      if (record.isHoliday) {
+        mealsText = `Holiday: ${record.holidayReason || "Closed"}`;
+      } else {
+        const mealParts: string[] = [];
+        if (record.morningMeal !== "none") {
+          mealParts.push(`Lunch: ${record.morningMeal === "full" ? "Full" : "Half"} (Rs. ${record.morningPrice})`);
+        }
+        if (record.nightMeal !== "none") {
+          mealParts.push(`Dinner: ${record.nightMeal === "full" ? "Full" : "Half"} (Rs. ${record.nightPrice})`);
+        }
+        mealsText = mealParts.join("\n") || "No meals";
+      }
+
+      const extrasText = record.extras
+        .map((e) => `${e.name} x${e.quantity} (Rs. ${e.amount})`)
+        .join("\n") || "-";
+
+      tableBody.push([formattedDate, mealsText, extrasText, `Rs. ${record.totalPrice}`]);
     });
 
-    // Add extras
-    bill.extraItemsDetails.forEach((e) => {
-      tableBody.push([e.name, e.quantity, `Rs. ${e.rate}`, `Rs. ${e.amount}`]);
-    });
-
+    // Auto Table Generation
     autoTable(doc, {
       startY: 72,
-      head: [["Item Name / Service", "Qty", "Rate", "Total"]],
+      head: [["Date & Day", "Tiffin Meals", "Extras", "Cost"]],
       body: tableBody,
       headStyles: { fillColor: [99, 102, 241], fontSize: 9, font: "helvetica", fontStyle: "bold" },
-      bodyStyles: { fontSize: 9, font: "helvetica" },
+      bodyStyles: { fontSize: 8, font: "helvetica" },
       columnStyles: {
-        0: { cellWidth: 80 },
-        1: { cellWidth: 20, halign: "center" },
-        2: { cellWidth: 40, halign: "right" },
-        3: { cellWidth: 42, halign: "right" },
+        0: { cellWidth: 32 },
+        1: { cellWidth: 68 },
+        2: { cellWidth: 62 },
+        3: { cellWidth: 28, halign: "right" },
       },
     });
 
@@ -180,14 +203,14 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
     let currentY = finalY;
 
     // Previous Balance
-    doc.text("Previous Balance Due:", 120, currentY);
+    doc.text("Old Dues:", 120, currentY);
     doc.text(`Rs. ${bill.previousBalance}`, 196, currentY, { align: "right" });
     currentY += 6;
 
     // Subtotal
     const mealSub = bill.mealDetails.reduce((sum, m) => sum + m.amount, 0);
     const extSub = bill.extraItemsDetails.reduce((sum, e) => sum + e.amount, 0);
-    doc.text("Current Cycle Charges:", 120, currentY);
+    doc.text("New Charges:", 120, currentY);
     doc.text(`Rs. ${mealSub + extSub}`, 196, currentY, { align: "right" });
     currentY += 6;
 
@@ -198,7 +221,7 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
     }
 
     if (bill.advancePayment > 0) {
-      doc.text("Advance Payment:", 120, currentY);
+      doc.text("Advance Used:", 120, currentY);
       doc.text(`- Rs. ${bill.advancePayment}`, 196, currentY, { align: "right" });
       currentY += 6;
     }
@@ -207,51 +230,88 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
     doc.line(120, currentY, 196, currentY);
     currentY += 6;
 
-    // Final Total
+    // Amount Payable
     doc.setFont("helvetica", "bold");
-    doc.text("Final Total Amount:", 120, currentY);
+    doc.text("Amount to Pay:", 120, currentY);
     doc.text(`Rs. ${bill.finalTotal}`, 196, currentY, { align: "right" });
     currentY += 6;
 
-    // Paid
+    // Direct Bill Payment
     doc.setFont("helvetica", "normal");
-    doc.text("Amount Paid:", 120, currentY);
+    doc.text("Paid on This Bill:", 120, currentY);
     doc.text(`Rs. ${bill.amountPaid}`, 196, currentY, { align: "right" });
     currentY += 6;
 
     // Net Outstanding
     doc.setFont("helvetica", "bold");
-    doc.text("Net Balance Due:", 120, currentY);
-    doc.text(`Rs. ${bill.finalTotal - bill.amountPaid}`, 196, currentY, { align: "right" });
+    doc.text("Amount Due (Baki):", 120, currentY);
+    doc.text(`Rs. ${Math.max(0, bill.finalTotal - bill.amountPaid)}`, 196, currentY, { align: "right" });
+    currentY += 10;
 
     // Payment notice
-    if (settings?.upiId) {
+    const paymentOptions = [settings?.upiId, settings?.upiPhone].filter(Boolean);
+    if (paymentOptions.length) {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8);
-      doc.text(`Please pay via UPI to: ${settings.upiId}`, 14, finalY + 5);
-      doc.text("Thank you for your business!", 14, finalY + 11);
+      doc.text(`Pay by UPI: ${paymentOptions.join(" or ")}`, 14, currentY);
+      doc.text("Thank you for your business!", 14, currentY + 6);
     } else {
       doc.setFontSize(8);
-      doc.text("Thank you for your business!", 14, finalY + 5);
+      doc.text("Thank you for your business!", 14, currentY);
     }
 
-    doc.save(`Invoice-${bill.billNumber}.pdf`);
+    doc.save(`Bill-${bill.billNumber}.pdf`);
   };
 
-  if (loading) {
+  if (loading || loadingSettings) {
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-3">
         <Loader2 className="h-10 w-10 text-primary animate-spin" />
-        <p className="text-sm text-muted-foreground">Loading invoice details...</p>
+        <p className="text-sm text-muted-foreground">Loading bill details...</p>
       </div>
     );
   }
 
   if (!bill) return null;
+  if (bill.isCarriedForward) {
+    return (
+      <div className="mx-auto max-w-lg rounded-xl border border-border bg-card p-6 space-y-3">
+        <h2 className="font-bold">{bill.billNumber} &middot; Amount added to a newer bill</h2>
+        <p>This amount is in the new bill. Do not pay it again.</p>
+        <Link className="font-semibold text-primary" href={bill.carriedForwardTo ? "/customer/bills/" + bill.carriedForwardTo : "/customer/bills"}>
+          {bill.carriedForwardTo ? "View next bill" : "View active bills"}
+        </Link>
+      </div>
+    );
+  }
 
-  const mealSubtotal = bill.mealDetails.reduce((sum, m) => sum + m.amount, 0);
-  const extrasSubtotal = bill.extraItemsDetails.reduce((sum, e) => sum + e.amount, 0);
-  const outstanding = bill.finalTotal - bill.amountPaid;
+  const halfTiffinCount = bill.mealDetails
+    .filter((meal) => meal.type.endsWith("_half"))
+    .reduce((sum, meal) => sum + meal.quantity, 0);
+  const fullTiffinCount = bill.mealDetails
+    .filter((meal) => meal.type.endsWith("_full"))
+    .reduce((sum, meal) => sum + meal.quantity, 0);
+  const extraItemQuantities = bill.extraItemsDetails.reduce<Record<string, { name: string; quantity: number }>>(
+    (items, item) => {
+      const normalizedName = item.name.trim().toLowerCase();
+      const name = normalizedName.includes("chapati")
+        ? "Chapati"
+        : normalizedName.includes("bhaji") || normalizedName.includes("bhaju")
+          ? "Bhaji"
+          : item.name.trim();
+      const key = name.toLowerCase();
+      const entry = items[key] ?? (items[key] = { name, quantity: 0 });
+      entry.quantity += item.quantity;
+      return items;
+    },
+    {}
+  );
+  const extraItemsSummary = Object.values(extraItemQuantities).sort((a, b) => {
+    const priority = (name: string) => name.toLowerCase() === "chapati" ? 0 : name.toLowerCase() === "bhaji" ? 1 : 2;
+    return priority(a.name) - priority(b.name) || a.name.localeCompare(b.name);
+  });
+
+
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto animate-in fade-in duration-300">
@@ -262,7 +322,7 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Invoices</span>
+          <span>Back to Bills</span>
         </Link>
 
         <div className="flex flex-wrap gap-2">
@@ -271,11 +331,11 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
             className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-border bg-card hover:bg-muted text-xs font-semibold rounded-lg transition cursor-pointer"
           >
             <Printer className="h-3.5 w-3.5" />
-            <span>Print Invoice</span>
+            <span>Print Bill</span>
           </button>
           <button
             onClick={handleDownloadPDF}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary/95 text-white text-xs font-semibold rounded-lg hover-lift transition cursor-pointer shadow-sm"
+            className="inline-flex items-center gap-1.5 px-3 min-h-11 py-1.5 bg-primary hover:bg-primary/95 text-white text-sm font-semibold rounded-lg hover-lift transition cursor-pointer shadow-sm"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Download PDF</span>
@@ -284,7 +344,7 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
       </div>
 
       {/* Printable Invoice Card */}
-      <div className="print-card bg-card border border-border rounded-3xl p-8 md:p-12 shadow-md space-y-8 relative overflow-hidden">
+      <div className="print-card bg-card border border-border rounded-2xl p-4 sm:p-8 md:p-12 shadow-sm space-y-5 sm:space-y-8 wrap-anywhere relative overflow-hidden">
         {/* Ribbon banner */}
         <div className="absolute top-0 right-0 w-24 h-24 overflow-hidden pointer-events-none no-print">
           <div className={`absolute top-4 right-[-30px] rotate-45 text-center text-[10px] font-extrabold uppercase py-1 w-32 shadow-sm ${
@@ -299,20 +359,36 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
         {/* Brand Header */}
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 border-b border-border pb-6">
           <div>
-            <h2 className="text-xl md:text-2xl font-extrabold tracking-tight">
+            <h2 className="pr-12 font-display text-xl md:text-2xl font-bold tracking-tight">
               {settings?.messName || "Swami Samartha Mess"}
             </h2>
             <p className="text-xs text-muted-foreground mt-1 max-w-sm">
               {settings?.address || "123, Main Street, Pune, Maharashtra"}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Contact: {settings?.contactNumber || "+91 9876543210"}
+              {settings?.contactNumber && (
+                <a href={`tel:${settings.contactNumber.replace(/[^+\d]/g, "")}`} className="hover:underline">
+                  Contact: {settings.contactNumber}
+                </a>
+              )}
             </p>
+            <div className="flex flex-wrap gap-2 mt-2">
+              {bill.customerId?.pricingType === "special" && (
+                <span className="text-[9px] bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 font-bold px-2 py-0.5 rounded-full inline-block shadow-sm">
+                  ⭐ Special Rates
+                </span>
+              )}
+              {bill.isAdjusted && (
+                <span className="text-[9px] bg-violet-100 text-violet-800 dark:bg-violet-950/40 dark:text-violet-400 font-bold px-2 py-0.5 rounded-full inline-block shadow-sm">
+                  ✏️ Updated Bill
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="text-left md:text-right">
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
-              Invoice Statement
+              Bill Details
             </span>
             <span className="text-lg md:text-xl font-black block mt-0.5">{bill.billNumber}</span>
             <span className="text-xs text-muted-foreground block mt-1">
@@ -322,7 +398,7 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
         </div>
 
         {/* Customer & Period Block */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-muted/40 border border-border p-5 rounded-2xl">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-muted/40 border border-border p-4 rounded-2xl">
           <div>
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
               Billed To:
@@ -333,58 +409,90 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
           </div>
           <div className="md:text-right">
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
-              Billing Period:
+              Bill Dates:
             </span>
             <span className="font-extrabold text-sm block mt-1">
-              {new Date(bill.billingPeriodStart).toLocaleDateString()} - {new Date(bill.billingPeriodEnd).toLocaleDateString()}
+              {formatBillingPeriod(bill.billingPeriodStart, bill.billingPeriodEnd)}
             </span>
             <span className="text-xs text-muted-foreground block mt-1.5">
-              Cycle: Item-based ledger
+              Charges as per daily entries
             </span>
           </div>
         </div>
 
-        {/* Itemized Table Breakdown */}
+        {/* Daily Ledger Breakdown */}
         <div className="space-y-4">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Itemized Breakdown</h3>
-          <div className="border border-border rounded-xl overflow-hidden">
-            <table className="w-full text-left text-xs md:text-sm font-medium">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily Tiffin Details</h3>
+          <div className="border border-border rounded-xl overflow-hidden overflow-x-auto">
+            <table className="record-list w-full text-left text-xs md:text-sm font-medium">
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-muted-foreground text-[10px] font-bold uppercase">
-                  <th className="px-5 py-3">Description</th>
-                  <th className="px-5 py-3 text-center">Quantity</th>
-                  <th className="px-5 py-3 text-right">Rate</th>
-                  <th className="px-5 py-3 text-right">Amount</th>
+                  <th className="px-5 py-3">Date & Day</th>
+                  <th className="px-5 py-3">Tiffin Meals</th>
+                  <th className="px-5 py-3">Extra Items</th>
+                  <th className="px-5 py-3 text-right">Daily Cost</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {/* Meals */}
-                {bill.mealDetails.map((m, idx) => {
-                  let label = m.type;
-                  if (m.type === "morning_full") label = "Morning Full Tiffin";
-                  else if (m.type === "morning_half") label = "Morning Half Tiffin";
-                  else if (m.type === "night_full") label = "Night Full Tiffin";
-                  else if (m.type === "night_half") label = "Night Half Tiffin";
+                {bill.dailyRecords?.map((record, idx) => {
+                  const hasMeals = record.morningMeal !== "none" || record.nightMeal !== "none";
+                  const hasExtras = record.extras.length > 0;
+                  
+                  const dateObj = new Date(record.date);
+                  const formattedDate = dateObj.toLocaleDateString("en-IN", {
+                    day: "2-digit",
+                    month: "short",
+                  });
+                  const shortDay = record.dayOfWeek.substring(0, 3);
 
                   return (
-                    <tr key={`meal-${idx}`} className="hover:bg-muted/10">
-                      <td className="px-5 py-3.5 font-bold">{label}</td>
-                      <td className="px-5 py-3.5 text-center">{m.quantity}</td>
-                      <td className="px-5 py-3.5 text-right text-muted-foreground">₹{m.rate}</td>
-                      <td className="px-5 py-3.5 text-right font-bold">₹{m.amount}</td>
+                    <tr 
+                      key={`day-${idx}`} 
+                      className={`hover:bg-muted/10 transition ${record.isHoliday ? "bg-zinc-50/50 dark:bg-zinc-900/30 text-muted-foreground" : ""}`}
+                    >
+                      <td data-label="Date" className="px-5 py-3.5 font-bold whitespace-nowrap">
+                        {formattedDate} ({shortDay})
+                      </td>
+                      <td data-label="Tiffins" className="px-5 py-3.5">
+                        {record.isHoliday ? (
+                          <span className="text-[10px] bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 px-2 py-0.5 rounded font-bold uppercase tracking-wide">
+                            Holiday: {record.holidayReason || "Mess Closed"}
+                          </span>
+                        ) : (
+                          <div className="space-y-0.5">
+                            {record.morningMeal !== "none" && (
+                              <div className="text-xs">
+                                <span className="font-bold">Lunch:</span> {record.morningMeal === "full" ? "Full" : "Half"} (₹{record.morningPrice})
+                              </div>
+                            )}
+                            {record.nightMeal !== "none" && (
+                              <div className="text-xs">
+                                <span className="font-bold">Dinner:</span> {record.nightMeal === "full" ? "Full" : "Half"} (₹{record.nightPrice})
+                              </div>
+                            )}
+                            {!hasMeals && <span className="text-xs text-muted-foreground italic">No meals</span>}
+                          </div>
+                        )}
+                      </td>
+                      <td data-label="Extras" className="px-5 py-3.5">
+                        {hasExtras ? (
+                          <div className="space-y-0.5">
+                            {record.extras.map((extra, eIdx) => (
+                              <div key={eIdx} className="text-xs">
+                                {extra.name} x {extra.quantity} (₹{extra.amount})
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-muted-foreground italic">-</span>
+                        )}
+                      </td>
+                      <td data-label="Day total" className="px-5 py-3.5 text-right font-extrabold whitespace-nowrap">
+                        ₹{record.totalPrice}
+                      </td>
                     </tr>
                   );
                 })}
-
-                {/* Extras */}
-                {bill.extraItemsDetails.map((e, idx) => (
-                  <tr key={`extra-${idx}`} className="hover:bg-muted/10">
-                    <td className="px-5 py-3.5 font-semibold text-foreground">{e.name}</td>
-                    <td className="px-5 py-3.5 text-center">{e.quantity}</td>
-                    <td className="px-5 py-3.5 text-right text-muted-foreground">₹{e.rate}</td>
-                    <td className="px-5 py-3.5 text-right font-bold">₹{e.amount}</td>
-                  </tr>
-                ))}
               </tbody>
             </table>
           </div>
@@ -394,89 +502,45 @@ export default function CustomerBillDetailPage({ params }: { params: Promise<{ i
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start border-t border-border pt-6">
           {/* UPI details QR */}
           <div className="md:col-span-6 space-y-4">
-            {settings?.upiId ? (
-              <div className="p-4 bg-muted rounded-2xl border border-border space-y-3 max-w-sm">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <CreditCard className="h-4 w-4" />
-                  <span>Scan to pay via UPI</span>
-                </h4>
-                
-                <div className="flex items-center gap-4">
-                  {settings.upiQrCode ? (
-                    <div className="h-20 w-20 bg-white border border-border p-1.5 rounded-lg flex-shrink-0 flex items-center justify-center">
-                      <img src={settings.upiQrCode} alt="UPI QR" className="h-full w-full object-contain" />
-                    </div>
-                  ) : (
-                    <div className="h-20 w-20 bg-white border border-border p-2.5 rounded-lg flex-shrink-0 flex items-center justify-center text-muted-foreground">
-                      <QrCode className="h-full w-full" />
-                    </div>
-                  )}
-                  <div className="min-w-0">
-                    <span className="text-xs font-bold block truncate">{settings.messName}</span>
-                    <span className="text-[10px] text-muted-foreground block font-semibold select-all truncate mt-0.5">
-                      UPI ID: {settings.upiId}
-                    </span>
-                    <span className="text-[9px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400 font-semibold px-2 py-0.5 rounded-full mt-1.5 inline-block">
-                      Secure Payment
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ) : null}
+            <UpiPaymentCard />
             
             {bill.notes && (
               <div className="p-3 bg-zinc-50 dark:bg-zinc-900 rounded-lg text-xs font-semibold text-muted-foreground border border-border">
                 Notes: {bill.notes}
               </div>
             )}
+
+            <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Tiffins & Extras</h4>
+              <div className="space-y-2 text-sm font-semibold">
+                <div className="flex items-center justify-between">
+                  <span>Half Tiffins</span>
+                  <span>{halfTiffinCount}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span>Full Tiffins</span>
+                  <span>{fullTiffinCount}</span>
+                </div>
+              </div>
+              <div className="border-t border-border pt-3 space-y-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Extra Items</span>
+                {extraItemsSummary.length > 0 ? (
+                  <div className="space-y-2 text-sm font-semibold">
+                    {extraItemsSummary.map((item) => (
+                      <div key={item.name} className="flex items-center justify-between">
+                        <span>{item.name}</span>
+                        <span>{item.quantity}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">No extra items</p>
+                )}
+              </div>
+            </div>
           </div>
 
-          {/* Calculations */}
-          <div className="md:col-span-6 flex flex-col gap-2.5 text-xs md:text-sm font-semibold ml-auto w-full max-w-xs">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span>Previous Balance Due:</span>
-              <span>₹{bill.previousBalance}</span>
-            </div>
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span>Tiffin Meals Subtotal:</span>
-              <span>₹{bill.mealDetails.reduce((sum, m) => sum + m.amount, 0)}</span>
-            </div>
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span>Extra Items Subtotal:</span>
-              <span>₹{extrasSubtotal}</span>
-            </div>
-
-            {bill.discount > 0 && (
-              <div className="flex items-center justify-between text-emerald-600">
-                <span>Discount Applied:</span>
-                <span>- ₹{bill.discount}</span>
-              </div>
-            )}
-
-            {bill.advancePayment > 0 && (
-              <div className="flex items-center justify-between text-emerald-600">
-                <span>Advance Applied:</span>
-                <span>- ₹{bill.advancePayment}</span>
-              </div>
-            )}
-
-            <div className="border-t border-border my-1.5" />
-
-            <div className="flex items-center justify-between text-base font-black">
-              <span>Final Bill Total:</span>
-              <span>₹{bill.finalTotal}</span>
-            </div>
-
-            <div className="flex items-center justify-between text-muted-foreground text-xs">
-              <span>Amount Paid:</span>
-              <span>₹{bill.amountPaid}</span>
-            </div>
-
-            <div className="flex items-center justify-between text-base font-black text-rose-600 border-t border-dashed border-border pt-1.5">
-              <span>Net Balance Due:</span>
-              <span>₹{outstanding}</span>
-            </div>
-          </div>
+          <InvoiceTotals bill={bill} />
         </div>
       </div>
     </div>

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useToast } from "@/components/ui/Toast";
-import { ChevronLeft, ChevronRight, Utensils, CalendarDays, HelpCircle, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, CalendarDays, Loader2 } from "lucide-react";
 
 interface MealRecord {
   _id: string;
@@ -29,6 +29,7 @@ export default function CustomerMealsCalendar() {
   const { error } = useToast();
 
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   
   const [meals, setMeals] = useState<MealRecord[]>([]);
@@ -47,7 +48,7 @@ export default function CustomerMealsCalendar() {
       const lastDay = new Date(year, month + 1, 0).toISOString().split("T")[0];
 
       const res = await fetch(`/api/customer/meals?startDate=${firstDay}&endDate=${lastDay}`);
-      if (!res.ok) throw new Error("Could not retrieve calendar logs");
+      if (!res.ok) throw new Error("Could not load calendar");
       const data = await res.json();
       
       setMeals(data.mealRecords);
@@ -130,14 +131,16 @@ export default function CustomerMealsCalendar() {
     };
   };
 
+  const selected = selectedDay ? getDayInfo(selectedDay) : null;
+
   return (
     <div className="space-y-6 max-w-4xl mx-auto animate-in fade-in duration-300">
       {/* Title block */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Meals Calendar</h2>
+          <h2 className="text-2xl font-bold tracking-tight">Tiffin Calendar</h2>
           <p className="text-sm text-muted-foreground">
-            Track daily tiffin consumption records and holidays logged for you.
+            Tap a day to see lunch, dinner and extras.
           </p>
         </div>
 
@@ -163,25 +166,25 @@ export default function CustomerMealsCalendar() {
       </div>
 
       {/* Main Calendar Card */}
-      <div className="bg-card border border-border rounded-3xl p-6 shadow-sm flex flex-col gap-6">
+      <div className="bg-card border border-border rounded-2xl p-2.5 sm:p-5 shadow-sm flex flex-col gap-4">
         {/* Month Navigation */}
         <div className="flex items-center justify-between border-b border-border pb-4">
-          <h3 className="font-extrabold text-lg flex items-center gap-2">
-            <CalendarDays className="h-5 w-5 text-primary" />
+          <h3 className="font-bold text-base sm:text-lg flex items-center gap-1">
+            <CalendarDays className="hidden min-[375px]:block h-5 w-5 text-primary" />
             <span>{monthName} {year}</span>
           </h3>
           
           <div className="flex gap-2">
             <button
               onClick={handlePrevMonth}
-              className="p-1.5 rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
+              className="round-action border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
               title="Previous Month"
             >
               <ChevronLeft className="h-4.5 w-4.5" />
             </button>
             <button
               onClick={handleNextMonth}
-              className="p-1.5 rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
+              className="round-action border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
               title="Next Month"
             >
               <ChevronRight className="h-4.5 w-4.5" />
@@ -193,7 +196,7 @@ export default function CustomerMealsCalendar() {
         {loading ? (
           <div className="flex flex-col items-center justify-center py-24 gap-3">
             <Loader2 className="h-8 w-8 text-primary animate-spin" />
-            <p className="text-sm text-muted-foreground">Compiling calendar grid...</p>
+            <p className="text-sm text-muted-foreground">Loading calendar...</p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -209,7 +212,7 @@ export default function CustomerMealsCalendar() {
             </div>
 
             {/* Days grid layout */}
-            <div className="grid grid-cols-7 gap-2">
+            <div className="grid grid-cols-7 gap-1 sm:gap-2">
               {/* Padding for offset start */}
               {paddingDays.map((_, idx) => (
                 <div key={`pad-${idx}`} className="aspect-square bg-muted/10 rounded-xl border border-transparent" />
@@ -236,14 +239,15 @@ export default function CustomerMealsCalendar() {
                 }
 
                 return (
-                  <div
-                    key={day}
-                    className={`relative aspect-square border rounded-xl p-2.5 flex flex-col justify-between transition group cursor-default ${bgClass}`}
+                  <button type="button"
+                    key={day} onClick={() => setSelectedDay(day)} aria-pressed={day === selectedDay}
+                    aria-label={`${day} ${monthName} ${year}`}
+                    className={`relative min-h-14 sm:aspect-square border rounded-lg p-1 sm:p-2.5 flex flex-col justify-between transition aria-pressed:ring-2 aria-pressed:ring-primary ${bgClass}`}
                   >
                     <span className="font-extrabold text-xs md:text-sm">{day}</span>
                     
                     {/* Status icons inside cell */}
-                    <div className="flex flex-col gap-1 items-end mt-auto">
+                    <div className="flex w-full flex-col gap-0.5 items-center sm:items-end mt-auto">
                       {info.extras.length > 0 && (
                         <span
                           className="text-[9px] bg-primary text-white font-extrabold px-1 rounded"
@@ -254,7 +258,7 @@ export default function CustomerMealsCalendar() {
                       )}
 
                       {info.isHoliday ? (
-                        <span className="text-[8px] font-black uppercase text-amber-600 block leading-tight truncate w-full max-w-[60px]" title={info.holidayReason}>
+                        <span className="text-[9px] sm:text-xs font-bold text-amber-600 block leading-tight truncate w-full max-w-[60px]" title={info.holidayReason}>
                           Leave
                         </span>
                       ) : info.meal ? (
@@ -274,10 +278,24 @@ export default function CustomerMealsCalendar() {
                         </div>
                       ) : null}
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
+            {selected && (
+              <div className="mt-4 space-y-2 rounded-xl bg-muted/60 p-4 text-sm" aria-live="polite">
+                <h4 className="font-bold">{selectedDay} {monthName} {year}</h4>
+                {selected.isHoliday ? (
+                  <p>Holiday {selected.holidayReason && `· ${selected.holidayReason}`}</p>
+                ) : (
+                  <dl className="grid grid-cols-2 gap-3">
+                    <div><dt className="text-muted-foreground">Lunch</dt><dd className="font-semibold capitalize">{selected.meal?.morningMeal ?? "None"}</dd></div>
+                    <div><dt className="text-muted-foreground">Dinner</dt><dd className="font-semibold capitalize">{selected.meal?.nightMeal ?? "None"}</dd></div>
+                  </dl>
+                )}
+                {!!selected.extras.length && <p>Extras · {selected.extras.map(item => `${item.name} × ${item.quantity}`).join(", ")}</p>}
+              </div>
+            )}
           </div>
         )}
       </div>

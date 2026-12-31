@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import { useToast } from "@/components/ui/Toast";
-import { Settings, Save, Download, Upload, QrCode, Image as ImageIcon, Loader2 } from "lucide-react";
+import { Settings, Save, Download, Upload, QrCode, Loader2 } from "lucide-react";
+import { Brand } from "@/components/Brand";
+import { CustomerExcelButton } from "@/components/CustomerExcelButton";
 
 interface SettingFields {
   messName: string;
@@ -10,7 +12,10 @@ interface SettingFields {
   contactNumber: string;
   logo?: string;
   upiId?: string;
+  upiPhone?: string;
+  useContactForUpi?: boolean;
   upiQrCode?: string;
+  imageStorage?: "Cloudinary" | "MongoDB";
 }
 
 export default function BusinessSettings() {
@@ -25,25 +30,31 @@ export default function BusinessSettings() {
   const [address, setAddress] = useState("");
   const [contactNumber, setContactNumber] = useState("");
   const [upiId, setUpiId] = useState("");
+  const [upiPhone, setUpiPhone] = useState("");
+  const [useContactForUpi, setUseContactForUpi] = useState(false);
   
-  // Base64 representations
-  const [logo, setLogo] = useState<string | undefined>("");
-  const [upiQrCode, setUpiQrCode] = useState<string | undefined>("");
+  const [imageStorage, setImageStorage] = useState<SettingFields["imageStorage"]>();
+  const [imageChanges, setImageChanges] = useState<Pick<SettingFields, "logo" | "upiQrCode">>({});
+  const [readingImages, setReadingImages] = useState(0);
+  const [savedImages, setSavedImages] = useState<Pick<SettingFields, "logo" | "upiQrCode">>({});
+  const { logo, upiQrCode } = { ...savedImages, ...imageChanges };
 
   const fetchSettings = async () => {
     setLoading(true);
     try {
       const res = await fetch("/api/owner/settings");
-      if (!res.ok) throw new Error("Could not retrieve setup");
-      const data = await res.json();
+      if (!res.ok) throw new Error("Could not load settings");
+      const data: SettingFields = await res.json();
       setMessName(data.messName);
       setAddress(data.address);
       setContactNumber(data.contactNumber);
       setUpiId(data.upiId || "");
-      setLogo(data.logo);
-      setUpiQrCode(data.upiQrCode);
+      setUpiPhone(data.upiPhone || "");
+      setUseContactForUpi(data.useContactForUpi ?? false);
+      setImageStorage(data.imageStorage ?? "MongoDB");
+      setSavedImages({ logo: data.logo, upiQrCode: data.upiQrCode });
     } catch (err: any) {
-      error(err.message || "Failed to load settings configuration");
+      error(err.message || "Could not load settings");
     } finally {
       setLoading(false);
     }
@@ -56,10 +67,16 @@ export default function BusinessSettings() {
   // Helper to read file and convert to base64
   const handleImageUpload = (
     e: React.ChangeEvent<HTMLInputElement>,
-    setter: React.Dispatch<React.SetStateAction<string | undefined>>
+    field: "logo" | "upiQrCode"
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = "";
+
+    if (!["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"].includes(file.type)) {
+      error("Choose a PNG, JPG, WebP, GIF or AVIF image.");
+      return;
+    }
 
     if (file.size > 1024 * 1024 * 2) {
       error("Image must be smaller than 2MB");
@@ -67,8 +84,12 @@ export default function BusinessSettings() {
     }
 
     const reader = new FileReader();
-    reader.onloadend = () => {
-      setter(reader.result as string);
+    setReadingImages((count) => count + 1);
+    reader.onloadend = () => setReadingImages((count) => count - 1);
+    reader.onerror = () => error("Could not read the selected image.");
+    reader.onload = () => {
+      const image = reader.result as string;
+      setImageChanges((changes) => ({ ...changes, [field]: image }));
     };
     reader.readAsDataURL(file);
   };
@@ -84,19 +105,23 @@ export default function BusinessSettings() {
           messName,
           address,
           contactNumber,
-          upiId,
-          logo,
-          upiQrCode,
+          upiId: upiId.trim(),
+          useContactForUpi,
+          upiPhone: useContactForUpi ? contactNumber : upiPhone,
+          ...imageChanges,
         }),
       });
 
-      if (!res.ok) throw new Error("Failed to save settings");
-      success("Business configuration saved successfully!");
+      if (!res.ok) {
+        const response = await res.json();
+        throw new Error(response.error || "Failed to save settings");
+      }
+      success("Mess details saved");
       
       // Force reload layout title
       window.location.reload();
     } catch (err: any) {
-      error(err.message || "Error saving config parameters");
+      error(err.message || "Could not save settings");
     } finally {
       setSaving(false);
     }
@@ -106,7 +131,7 @@ export default function BusinessSettings() {
     setBackupLoading(true);
     try {
       const res = await fetch("/api/owner/backup");
-      if (!res.ok) throw new Error("Could not construct backup file");
+      if (!res.ok) throw new Error("Could not make the backup");
 
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
@@ -117,9 +142,9 @@ export default function BusinessSettings() {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
-      success("Database backup JSON downloaded successfully!", "Backup Complete");
+      success("Backup downloaded", "Backup Complete");
     } catch (err: any) {
-      error(err.message || "Error generating backup file");
+      error(err.message || "Could not download the backup");
     } finally {
       setBackupLoading(false);
     }
@@ -129,17 +154,17 @@ export default function BusinessSettings() {
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-3">
         <Loader2 className="h-10 w-10 text-primary animate-spin" />
-        <p className="text-sm text-muted-foreground">Retrieving configuration settings...</p>
+        <p className="text-sm text-muted-foreground">Loading settings...</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 max-w-3xl animate-in fade-in duration-300">
+    <div className="space-y-6 max-w-4xl animate-in fade-in duration-300">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">Business Settings</h2>
+        <h2 className="text-2xl font-bold tracking-tight">Mess Settings</h2>
         <p className="text-sm text-muted-foreground">
-          Configure business details, UPI payment parameters, and generate data backup records.
+          Change your mess name, contact number, logo and UPI details here.
         </p>
       </div>
 
@@ -148,7 +173,7 @@ export default function BusinessSettings() {
         <div className="md:col-span-2 bg-card border border-border p-6 rounded-2xl shadow-sm space-y-4">
           <h3 className="font-bold text-base flex items-center gap-2 mb-2">
             <Settings className="h-5 w-5 text-primary" />
-            <span>Profile Configuration</span>
+            <span>Mess Details</span>
           </h3>
 
           <form onSubmit={handleSave} className="space-y-4">
@@ -178,13 +203,14 @@ export default function BusinessSettings() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
+                <label htmlFor="contact-phone" className="text-xs font-bold text-muted-foreground uppercase block mb-1">
                   Contact Phone *
                 </label>
                 <input
-                  type="text"
+                  id="contact-phone"
+                  type="tel"
                   required
                   value={contactNumber}
                   onChange={(e) => setContactNumber(e.target.value)}
@@ -192,10 +218,11 @@ export default function BusinessSettings() {
                 />
               </div>
               <div>
-                <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                  UPI VPA Handle (for scanner QR generation)
+                <label htmlFor="upi-id" className="text-xs font-bold text-muted-foreground uppercase block mb-1">
+                  UPI ID
                 </label>
                 <input
+                  id="upi-id"
                   type="text"
                   value={upiId}
                   onChange={(e) => setUpiId(e.target.value)}
@@ -205,13 +232,43 @@ export default function BusinessSettings() {
               </div>
             </div>
 
+            <label className="flex gap-2 items-center text-sm font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={useContactForUpi}
+                onChange={(e) => setUseContactForUpi(e.target.checked)}
+                className="size-4 accent-primary"
+              />
+              Use contact number for UPI payments
+            </label>
+            <div>
+              <label htmlFor="upi-phone" className="text-xs font-bold text-muted-foreground uppercase block mb-1">
+                UPI payment phone
+              </label>
+              <input
+                id="upi-phone"
+                type="tel"
+                value={useContactForUpi ? contactNumber : upiPhone}
+                readOnly={useContactForUpi}
+                onChange={(e) => setUpiPhone(e.target.value)}
+                placeholder="10-digit mobile number"
+                aria-describedby="upi-phone-help"
+                className="w-full px-3 py-2 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
+              />
+              <p id="upi-phone-help" className="mt-1.5 text-xs text-muted-foreground">
+                {useContactForUpi
+                  ? "Editing Contact Phone also changes the payment number. Update the QR and UPI ID separately if the recipient changes."
+                  : "Customers can copy this number to pay by UPI. Leave it blank to hide it."}
+              </p>
+            </div>
+
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || readingImages > 0 || !imageStorage}
               className="inline-flex items-center gap-1.5 bg-primary hover:bg-primary/95 text-white font-semibold text-sm px-4 py-2.5 rounded-xl hover-lift shadow transition mt-2 cursor-pointer"
             >
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              <span>Save Configuration</span>
+              <span>Save settings</span>
             </button>
           </form>
         </div>
@@ -220,26 +277,26 @@ export default function BusinessSettings() {
         <div className="space-y-6">
           {/* Images Upload block */}
           <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-4">
-            <h4 className="font-bold text-sm">Media configuration</h4>
+            <h4 className="font-bold text-sm">Logo & Payment QR</h4>
+            <p className="text-xs text-muted-foreground">
+              {imageStorage ? <>New uploads go to <strong>{imageStorage}</strong> when you save.</> : "Unable to load image settings. Reload to try again."}
+            </p>
             
             {/* Logo */}
             <div className="space-y-2">
-              <span className="text-[10px] font-bold text-muted-foreground uppercase block">Mess Logo</span>
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 bg-muted border border-border rounded-lg flex items-center justify-center text-muted-foreground overflow-hidden">
-                  {logo ? (
-                    <img src={logo} alt="Mess logo" className="h-full w-full object-cover" />
-                  ) : (
-                    <ImageIcon className="h-5 w-5" />
-                  )}
+              <span className="text-sm font-semibold block">Mess Logo</span>
+              <div className="flex flex-col items-start gap-3">
+                <div className="max-w-full py-1">
+                  <Brand mess={{ logo, messName }} />
                 </div>
-                <label className="px-3 py-1.5 border border-border bg-card hover:bg-muted text-xs font-bold rounded-lg cursor-pointer transition flex items-center gap-1">
+                <label className="px-3 min-h-11 py-2 border border-border bg-card hover:bg-muted text-sm font-bold rounded-lg cursor-pointer transition flex items-center gap-1">
                   <Upload className="h-3 w-3" />
                   <span>Upload Logo</span>
                   <input
                     type="file"
-                    accept="image/*"
-                    onChange={(e) => handleImageUpload(e, setLogo)}
+                    accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                    disabled={saving || readingImages > 0}
+                    onChange={(e) => handleImageUpload(e, "logo")}
                     className="hidden"
                   />
                 </label>
@@ -248,42 +305,52 @@ export default function BusinessSettings() {
 
             {/* UPI QR */}
             <div className="space-y-2 pt-2 border-t border-border">
-              <span className="text-[10px] font-bold text-muted-foreground uppercase block">UPI QR Scanner</span>
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 bg-muted border border-border rounded-lg flex items-center justify-center text-muted-foreground overflow-hidden">
+              <span className="text-sm font-semibold block">UPI payment QR</span>
+              <div className="flex flex-col items-start gap-3">
+                <div className="w-full max-w-52 bg-white border border-border rounded-lg flex items-center justify-center text-muted-foreground overflow-hidden">
                   {upiQrCode ? (
-                    <img src={upiQrCode} alt="UPI QR" className="h-full w-full object-contain" />
+                    <img src={upiQrCode} alt="UPI QR" className="w-full h-auto" />
                   ) : (
-                    <QrCode className="h-5 w-5" />
+                    <QrCode className="size-8 my-5" />
                   )}
                 </div>
-                <label className="px-3 py-1.5 border border-border bg-card hover:bg-muted text-xs font-bold rounded-lg cursor-pointer transition flex items-center gap-1">
+                <label className="px-3 min-h-11 py-2 border border-border bg-card hover:bg-muted text-sm font-bold rounded-lg cursor-pointer transition flex items-center gap-1">
                   <Upload className="h-3 w-3" />
-                  <span>Upload QR</span>
+                  <span>{upiQrCode ? "Replace QR" : "Upload QR"}</span>
                   <input
                     type="file"
-                    accept="image/*"
-                    onChange={(e) => handleImageUpload(e, setUpiQrCode)}
+                    accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+                    disabled={saving || readingImages > 0}
+                    onChange={(e) => handleImageUpload(e, "upiQrCode")}
                     className="hidden"
                   />
                 </label>
               </div>
+              {upiQrCode && (
+                <button type="button" disabled={saving || readingImages > 0} onClick={() => setImageChanges((changes) => ({ ...changes, upiQrCode: "" }))} className="text-xs font-semibold text-destructive hover:underline">
+                  Remove QR
+                </button>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Upload your payment QR (up to 2 MB). Customers can scan or download it after you save.
+              </p>
             </div>
           </div>
 
           {/* Backup block */}
           <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-3">
-            <h4 className="font-bold text-sm">Database Utility</h4>
-            <p className="text-[11px] text-muted-foreground leading-normal">
-              Download all database collection records (customers, settings, meals, invoices, payments) in a single JSON backup.
+            <h4 className="font-bold text-sm">Backup</h4>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Save daily meals, monthly totals, extras and holidays in Excel. For one customer, open their profile. Keep these files private.
             </p>
+            <div className="grid"><CustomerExcelButton /></div>
             <button
               onClick={handleDownloadBackup}
               disabled={backupLoading}
               className="w-full inline-flex items-center justify-center gap-1.5 border border-border bg-card hover:bg-muted font-bold text-xs py-2.5 rounded-xl transition cursor-pointer"
             >
               {backupLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-              <span>Download Database Backup</span>
+              <span>Download Backup (JSON)</span>
             </button>
           </div>
         </div>

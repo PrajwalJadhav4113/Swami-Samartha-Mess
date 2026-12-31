@@ -90,7 +90,7 @@ export default function HolidaysManager() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to save holiday");
 
-      success("Holiday registered successfully!");
+      success("Holiday saved");
       
       // Reset form
       setCustomerId("");
@@ -125,9 +125,9 @@ export default function HolidaysManager() {
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Title Header */}
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">Holiday Management</h2>
+        <h2 className="text-2xl font-bold tracking-tight">Holidays</h2>
         <p className="text-sm text-muted-foreground">
-          Register mess closures or individual customer leaves. Sub-period dates are automatically bypassed from billing calculations.
+          Choose one customer or the whole mess. Regular tiffins are not charged on holidays.
         </p>
       </div>
 
@@ -136,20 +136,20 @@ export default function HolidaysManager() {
         <div className="lg:col-span-5 bg-card border border-border p-6 rounded-2xl shadow-sm self-start">
           <h3 className="font-bold text-base mb-4 flex items-center gap-2">
             <PlusCircle className="h-5 w-5 text-primary" />
-            <span>Mark Tiffin Holiday</span>
+            <span>Add Holiday</span>
           </h3>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                Target Customer
+                Choose Customer
               </label>
               <select
                 value={customerId}
                 onChange={(e) => setCustomerId(e.target.value)}
                 className="w-full px-3 py-2.5 bg-muted border border-transparent rounded-lg focus:outline-none focus:bg-card text-sm font-semibold cursor-pointer"
               >
-                <option value="">All Customers (Shop Closed)</option>
+                <option value="">All Customers (Mess Closed)</option>
                 {customers.map((c) => (
                   <option key={c._id} value={c._id}>
                     {c.name}
@@ -158,7 +158,7 @@ export default function HolidaysManager() {
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
                   Start Date
@@ -173,7 +173,7 @@ export default function HolidaysManager() {
               </div>
               <div>
                 <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                  End Date (Inclusive)
+                  Last Date
                 </label>
                 <input
                   type="date"
@@ -187,7 +187,7 @@ export default function HolidaysManager() {
 
             <div>
               <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                Reason / Holiday Label
+                Reason
               </label>
               <input
                 type="text"
@@ -214,22 +214,22 @@ export default function HolidaysManager() {
         <div className="lg:col-span-7 bg-card border border-border p-6 rounded-2xl shadow-sm">
           <h3 className="font-bold text-base mb-4 flex items-center gap-2">
             <CalendarDays className="h-5 w-5 text-amber-500" />
-            <span>Marked Holidays List</span>
+            <span>Holiday List</span>
           </h3>
 
           {loading ? (
             <div className="flex flex-col items-center justify-center py-20 gap-3">
               <Loader2 className="h-8 w-8 text-primary animate-spin" />
-              <p className="text-sm text-muted-foreground">Loading holiday logs...</p>
+              <p className="text-sm text-muted-foreground">Loading holidays...</p>
             </div>
           ) : holidays.length === 0 ? (
             <div className="text-center py-12">
               <AlertCircle className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-              <p className="text-xs text-muted-foreground">No active holidays logged in the system.</p>
+              <p className="text-xs text-muted-foreground">No holidays added yet.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="record-list w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-muted-foreground text-xs font-bold uppercase">
                     <th className="pb-3">Customer</th>
@@ -241,7 +241,7 @@ export default function HolidaysManager() {
                 <tbody className="divide-y divide-border font-medium">
                   {holidays.map((h) => (
                     <tr key={h._id} className="hover:bg-muted/30 transition">
-                      <td className="py-3.5 text-xs">
+                      <td data-label="Customer" className="py-3.5 text-xs">
                         {h.customerId ? (
                           <span className="font-bold flex items-center gap-1">
                             <Users className="h-3 w-3 text-zinc-500" />
@@ -249,18 +249,18 @@ export default function HolidaysManager() {
                           </span>
                         ) : (
                           <span className="text-amber-600 font-extrabold uppercase text-[10px]">
-                            Shop Closed (Global)
+                            Mess Closed for Everyone
                           </span>
                         )}
                       </td>
-                      <td className="py-3.5 text-xs text-muted-foreground">
-                        {new Date(h.startDate).toLocaleDateString()} - {new Date(h.endDate).toLocaleDateString()}
+                      <td data-label="Dates" className="py-3.5 text-xs text-muted-foreground">
+                        {new Date(h.startDate).toLocaleDateString("en-IN", { dateStyle: "medium" })} - {new Date(h.endDate).toLocaleDateString("en-IN", { dateStyle: "medium" })}
                       </td>
-                      <td className="py-3.5 text-xs max-w-xs truncate">{h.reason}</td>
-                      <td className="py-3.5 text-right">
+                      <td data-label="Reason" className="py-3.5 text-xs max-w-xs wrap-anywhere">{h.reason}</td>
+                      <td data-label="Delete" className="py-3.5 text-right">
                         <button
                           onClick={() => handleDeleteHoliday(h._id, h.reason)}
-                          className="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition cursor-pointer"
+                          className="p-3 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition cursor-pointer"
                           title="Delete Holiday"
                         >
                           <Trash2 className="h-4 w-4" />

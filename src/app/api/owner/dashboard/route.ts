@@ -1,3 +1,5 @@
+import { invoicePeriods } from "@/lib/invoice-period";
+import { formatBillingPeriod } from "@/lib/date-utils";
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db";
 import Customer from "@/models/Customer";
@@ -72,7 +74,7 @@ export async function GET() {
     });
 
     // 2. Financial Metrics
-    const allBills = await Bill.find();
+    const allBills = await Bill.find({ status: { $nin: ["SUPERSEDED", "CANCELLED"] } });
     let outstandingAmount = 0;
     let monthlyRevenue = 0;
     let weeklyRevenue = 0;
@@ -87,14 +89,14 @@ export async function GET() {
 
     allBills.forEach((b) => {
       // Outstanding
-      outstandingAmount += b.finalTotal - b.amountPaid;
+      if (!b.isCarriedForward) outstandingAmount += b.finalTotal - b.amountPaid;
 
       const billDate = new Date(b.createdAt);
       if (billDate >= startOfMonth) {
-        monthlyRevenue += b.finalTotal;
+        monthlyRevenue += b.finalTotal - b.previousBalance;
       }
       if (billDate >= sevenDaysAgo) {
-        weeklyRevenue += b.finalTotal;
+        weeklyRevenue += b.finalTotal - b.previousBalance;
       }
     });
 
@@ -105,6 +107,7 @@ export async function GET() {
       pending: 0,
     };
     allBills.forEach((b) => {
+      if (b.isCarriedForward) return;
       if (b.paymentStatus === "paid") paymentStatusCounts.paid += 1;
       else if (b.paymentStatus === "partially_paid") paymentStatusCounts.partially_paid += 1;
       else paymentStatusCounts.pending += 1;
@@ -125,7 +128,7 @@ export async function GET() {
       const monthBills = allBills.filter(
         (b) => new Date(b.createdAt) >= mStart && new Date(b.createdAt) <= mEnd
       );
-      const total = monthBills.reduce((sum, b) => sum + b.finalTotal, 0);
+      const total = monthBills.reduce((sum, b) => sum + b.finalTotal - b.previousBalance, 0);
 
       revenueTrend.push({
         month: `${monthName} ${year}`,
@@ -177,13 +180,59 @@ export async function GET() {
       });
     }
 
+    // Advance Credit metrics (FEAT-005)
+    let totalAvailableAdvance = 0;
+    const customersWithAdvance: { _id: string; name: string; mobile: string; advanceBalance: number }[] = [];
+    activeCustomersList.forEach((c) => {
+      if (c.advanceBalance && c.advanceBalance > 0) {
+        totalAvailableAdvance += c.advanceBalance;
+        customersWithAdvance.push({
+          _id: c._id.toString(),
+          name: c.name,
+          mobile: c.mobile,
+          advanceBalance: c.advanceBalance,
+        });
+      }
+    });
+
+    // Pending Bills & Receivables metrics (FEAT-006)
+    const pendingBillsList = await Bill.find({
+      status: { $nin: ["SUPERSEDED", "CANCELLED"] },
+      isCarriedForward: { $ne: true },
+      paymentStatus: { $in: ["pending", "partially_paid"] },
+    })
+      .populate("customerId", "name mobile")
+      .sort({ createdAt: -1 });
+
+    let totalOutstandingAmount = 0;
+    const startOf = await invoicePeriods(pendingBillsList);
+    const pendingBills = pendingBillsList.map((b) => {
+      const due = Math.max(0, b.finalTotal - b.amountPaid);
+      totalOutstandingAmount += due;
+      
+      return {
+        _id: b._id,
+        billNumber: b.billNumber,
+        customerName: (b.customerId as any)?.name || "Unknown",
+        customerMobile: (b.customerId as any)?.mobile || "",
+        billingPeriod: formatBillingPeriod(startOf(b), b.billingPeriodEnd, "mediumDate"),
+        finalTotal: b.finalTotal,
+        amountPaid: b.amountPaid,
+        amountDue: due,
+        paymentStatus: b.paymentStatus,
+        createdAt: b.createdAt,
+      };
+    });
+
     return NextResponse.json({
       stats: {
         totalCustomers,
         activeCustomers,
         todayMeals,
         todayHolidays,
-        outstandingAmount,
+        outstandingAmount: totalOutstandingAmount,
+        totalAvailableAdvance,
+        customersWithAdvance,
         monthlyRevenue,
         weeklyRevenue,
         pendingPaymentsCount: paymentStatusCounts.pending + paymentStatusCounts.partially_paid,
@@ -192,6 +241,7 @@ export async function GET() {
         remainingMorningCustomers,
         remainingNightCustomers,
       },
+      pendingBills,
       charts: {
         revenueTrend,
         mealsServedTrend,

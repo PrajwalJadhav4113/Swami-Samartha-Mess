@@ -1,80 +1,58 @@
 @import "tailwindcss";
 
-:root {
-  --background: 220 33% 98%;
-  --foreground: 224 71.4% 4.1%;
-  
-  --card: 0 0% 100%;
-  --card-foreground: 224 71.4% 4.1%;
-  
-  --popover: 0 0% 100%;
-  --popover-foreground: 224 71.4% 4.1%;
-  
-  --primary: 263.4 70% 50.4%;
-  --primary-foreground: 210 20% 98%;
-  
-  --secondary: 220 14.3% 95.9%;
-  --secondary-foreground: 220.9 39.3% 11%;
-  
-  --muted: 220 14.3% 95.9%;
-  --muted-foreground: 220 8.9% 46.1%;
-  
-  --accent: 262 80% 96%;
-  --accent-foreground: 263 70% 30%;
-  
-  --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 210 20% 98%;
-  
-  --border: 220 13% 91%;
-  --input: 220 13% 91%;
-  --ring: 263.4 70% 50.4%;
-  
-  --radius: 0.75rem;
+@custom-variant dark (&:where(.dark, .dark *));
 
-  --chart-1: 263 70% 50%;
-  --chart-2: 190 90% 45%;
+:root {
+  --background: 40 64% 97%;
+  --foreground: 160 40% 13%;
+  --card: 45 100% 100%;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: 16 86% 42%;
+  --primary-foreground: 0 0% 100%;
+  --leaf: 158 48% 22%;
+  --secondary: 40 36% 92%;
+  --secondary-foreground: var(--foreground);
+  --muted: 40 32% 93%;
+  --muted-foreground: 150 6% 36%;
+  --accent: 31 97% 93%;
+  --accent-foreground: 15 80% 34%;
+  --destructive: 355 71% 44%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 37 28% 86%;
+  --input: 40 18% 73%;
+  --ring: var(--primary);
+  --radius: .75rem;
+  --chart-1: var(--primary);
+  --chart-2: var(--leaf);
   --chart-3: 340 75% 55%;
   --chart-4: 45 95% 50%;
   --chart-5: 140 70% 45%;
 }
 
 .dark {
-  --background: 224 71% 4%;
-  --foreground: 210 20% 98%;
-  
-  --card: 224 71% 6%;
-  --card-foreground: 210 20% 98%;
-  
-  --popover: 224 71% 5%;
-  --popover-foreground: 210 20% 98%;
-  
-  --primary: 263.4 90% 60%;
-  --primary-foreground: 210 20% 98%;
-  
-  --secondary: 215 27.9% 12%;
-  --secondary-foreground: 210 20% 98%;
-  
-  --muted: 215 27.9% 12%;
-  --muted-foreground: 217.9 10.6% 64.9%;
-  
-  --accent: 263 60% 15%;
-  --accent-foreground: 263 90% 85%;
-  
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 210 20% 98%;
-  
-  --border: 215 27.9% 16%;
-  --input: 215 27.9% 16%;
-  --ring: 263.4 90% 60%;
-
-  --chart-1: 263 90% 60%;
-  --chart-2: 190 85% 50%;
-  --chart-3: 340 80% 60%;
-  --chart-4: 45 90% 55%;
-  --chart-5: 140 75% 50%;
+  color-scheme: dark;
+  --background: 155 23% 9%;
+  --foreground: 42 55% 94%;
+  --card: 156 20% 13%;
+  --primary: 23 100% 70%;
+  --primary-foreground: 15 54% 11%;
+  --leaf: 146 47% 72%;
+  --secondary: 156 14% 20%;
+  --muted: 156 14% 19%;
+  --muted-foreground: 40 11% 72%;
+  --accent: 18 36% 20%;
+  --accent-foreground: 32 97% 80%;
+  --destructive: 358 69% 54%;
+  --border: 154 12% 25%;
+  --input: 154 10% 38%;
 }
 
 @theme {
+  --font-sans: "DM Sans Variable", system-ui, sans-serif;
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --color-leaf: hsl(var(--leaf));
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
@@ -110,27 +88,120 @@
 body {
   background-color: var(--color-background);
   color: var(--color-foreground);
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* Glassmorphism Classes */
-.glass {
-  background: rgba(255, 255, 255, 0.45);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.25);
+@layer base {
+  button:enabled, select:enabled { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-ring); outline-offset: 3px; }
+  html { scroll-padding-top: 5rem; }
+  ::selection { color: #143a2d; background: #ffdeb0; }
 }
 
-.dark .glass {
-  background: rgba(10, 10, 15, 0.6);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+@layer components {
+  .form-label {
+    @apply mb-1.5 block text-sm font-bold;
+  }
+  .form-input {
+    @apply w-full min-h-12 rounded-xl border border-input bg-background/40 py-2.5 pr-3 pl-11 text-base focus:border-primary focus:bg-card focus:ring-2 focus:ring-primary/15 focus:outline-none;
+  }
+  .field-icon {
+    @apply pointer-events-none absolute top-[15px] left-3.5 text-muted-foreground;
+  }
+  .round-action {
+    @apply inline-grid size-11 shrink-0 place-items-center rounded-full border border-border text-foreground transition-colors hover:bg-muted;
+  }
+  .action {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60;
+  }
+  .surface {
+    @apply min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5;
+    box-shadow: 0 3px 7px #59300804;
+  }
+  .page-heading {
+    @apply font-display text-3xl leading-tight font-semibold tracking-tight sm:text-4xl;
+  }
 }
 
-/* Glow Effect */
-.glow-primary {
-  box-shadow: 0 0 25px -5px rgba(139, 92, 246, 0.25);
+/* Existing form buttons also need a dark label on the lighter night palette. */
+.dark .bg-primary.text-white { color: var(--color-primary-foreground); }
+
+/* Keep the high-use controls reachable even with the phone navigation open. */
+@media screen {
+  html:has(.mess-content) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  body:has(dialog[open], .mess-content .fixed.inset-0.z-50) { overflow: hidden; }
+  .mess-content .fixed.inset-0 { margin: 0; }
+  .mess-content h2.text-2xl {
+    font-family: var(--font-display);
+    font-weight: 630;
+    font-size: clamp(1.65rem, 4vw, 2.15rem);
+    line-height: 1.2;
+    margin-bottom: .3rem;
+  }
+  .mess-content :is(input, select, textarea):focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 1px;
+  }
+  .mess-content :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+  .mess-content .fixed.inset-0.z-50 > div:first-child {
+    max-height: 92dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+@media screen and (width < 640px) {
+  .mess-content :is(input:not([type="checkbox"],[type="radio"],[type="file"]), select, textarea) {
+    font-size: 1rem;
+    min-height: 44px;
+  }
+  .mess-content .bg-card.p-6 { padding: 1rem; }
+  .mess-content .space-y-6 > :not(:last-child, .fixed) { margin-block-end: 1rem; }
+  .mess-content .fixed.inset-0.z-50 form.p-6 { padding: 1rem; }
+  .mess-content :is(button, a):is(.bg-primary, .border, .bg-card):not([aria-pressed]) { min-height: 44px; }
+}
+
+.daily-summary {
+  background: #164735 url(/mandala.svg) right -8.5rem top -9rem / 21rem no-repeat;
+  color: #fffaf1;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  padding: 1.25rem;
+}
+.daily-summary::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(110deg, #164735 28%, #164735a8);
+}
+
+@media screen and (width < 768px) {
+  .record-list, .record-list tbody { display: block; }
+  .record-list thead { @apply sr-only; }
+  .record-list tr { display: grid; gap: .55rem; padding: 1rem; }
+  .record-list td {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: .2rem .5rem;
+    font-size: .875rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 0;
+  }
+  .record-list td::before {
+    content: attr(data-label);
+    color: var(--color-muted-foreground);
+    text-align: left;
+    font-size: .8rem;
+    font-weight: 500;
+  }
+  .record-list td.text-right { text-align: left; }
+  .record-list td.uppercase::before { text-transform: none; }
+  .record-list td > * { grid-column: 2; justify-self: start; }
+  .record-list td > button { justify-self: end; }
 }
 
 /* Custom Scrollbars */
@@ -153,8 +224,12 @@ body {
 .hover-lift {
   transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
 }
-.hover-lift:hover {
-  transform: translateY(-2px);
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .hover-lift:hover { transform: translateY(-2px); }
+  html { scroll-behavior: smooth; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
 
 /* Printing styles for PDF/Invoice */

@@ -32,6 +32,7 @@ export async function GET(request: Request) {
     const payments = await Payment.find(query)
       .populate("customerId", "name mobile")
       .populate("billId", "billNumber finalTotal")
+      .populate("allocations.billId", "billNumber finalTotal")
       .sort({ paymentDate: -1 });
 
     return NextResponse.json(payments);
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
     }
 
     await connectToDatabase();
-    const { customerId, billId, amount, paymentDate, paymentMode, transactionReference, notes } = await request.json();
+    const { customerId, billId, amount, paymentDate, paymentMode, transactionReference, notes, paymentType } = await request.json();
 
     if (!customerId || amount === undefined || !paymentMode) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -65,27 +66,39 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Customer not found" }, { status: 404 });
     }
 
+    const payType = paymentType === "ADVANCE" ? "ADVANCE" : "BILL_PAYMENT";
+
+    if (payType === "BILL_PAYMENT" && billId) {
+      const payable = await Bill.exists({
+        _id: billId, customerId, isCarriedForward: { $ne: true },
+        status: { $nin: ["SUPERSEDED", "CANCELLED"] },
+      });
+      if (!payable) return NextResponse.json({ error: "You cannot pay this bill. Check the latest bill." }, { status: 409 });
+    }
+
     // 2. Create the payment record
     const payment = await Payment.create({
       customerId,
-      billId: billId || null,
+      billId: payType === "ADVANCE" ? null : (billId || null),
       amount: numericAmount,
+      paymentType: payType,
       paymentDate: paymentDate ? new Date(paymentDate) : new Date(),
       paymentMode,
       transactionReference,
       notes,
+      remainingAmount: payType === "ADVANCE" ? numericAmount : 0,
     });
 
     // 3. Update the associated bill, if any
-    if (billId) {
+    if (payType === "BILL_PAYMENT" && billId) {
       const bill = await Bill.findById(billId);
       if (bill) {
-        // Calculate total payments against this bill
-        const allPayments = await Payment.find({ billId });
+        // Calculate total direct bill payments against this bill
+        const allPayments = await Payment.find({ billId, paymentType: "BILL_PAYMENT" });
         const totalPaid = allPayments.reduce((sum, p) => sum + p.amount, 0);
 
         bill.amountPaid = totalPaid;
-        if (totalPaid >= bill.finalTotal) {
+        if (totalPaid >= bill.finalTotal || bill.finalTotal === 0) {
           bill.paymentStatus = "paid";
         } else if (totalPaid > 0) {
           bill.paymentStatus = "partially_paid";
@@ -95,15 +108,16 @@ export async function POST(request: Request) {
 
         await bill.save();
       }
-    } else {
-      // General payment: if there are pending bills, we could optionally auto-apply to the oldest pending bill.
-      // For simplicity, we can let users link it. But let's auto-apply or leave it. Leaving it is standard, 
-      // but let's check if the user has an outstanding balance. If they pay extra, it remains credit.
+    } else if (payType === "ADVANCE") {
+      // General payment (Advance Payment) - Sync authoritative available advance balance
+      const { syncCustomerAdvanceBalance } = await import("@/lib/billing-helper");
+      await syncCustomerAdvanceBalance(customerId);
     }
 
     const populated = await Payment.findById(payment._id)
       .populate("customerId", "name mobile")
-      .populate("billId", "billNumber finalTotal");
+      .populate("billId", "billNumber finalTotal")
+      .populate("allocations.billId", "billNumber finalTotal");
 
     return NextResponse.json(populated, { status: 201 });
   } catch (error: any) {

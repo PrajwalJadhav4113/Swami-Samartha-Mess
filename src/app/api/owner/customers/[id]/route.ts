@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { connectToDatabase } from "@/lib/db";
 import Customer from "@/models/Customer";
+import Bill from "@/models/Bill";
+import Payment from "@/models/Payment";
 import { verifyToken } from "@/lib/jwt";
 import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
@@ -27,7 +29,30 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       return NextResponse.json({ error: "Customer not found" }, { status: 404 });
     }
 
-    return NextResponse.json(customer);
+    const bills = await Bill.find({ customerId: id });
+    const totalBills = bills
+      .filter((b) => b.status !== "SUPERSEDED" && b.status !== "CANCELLED")
+      .reduce((sum, b) => sum + b.finalTotal - b.previousBalance, 0);
+
+    const payments = await Payment.find({ customerId: id });
+    const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0);
+
+    const activeBills = bills.filter(
+      (b) => !b.isCarriedForward && b.status !== "SUPERSEDED" && b.status !== "CANCELLED"
+    );
+    const outstanding = activeBills.reduce((sum, b) => sum + Math.max(0, b.finalTotal - b.amountPaid), 0);
+
+    const customerObj = customer.toObject();
+
+    return NextResponse.json({
+      ...customerObj,
+      financials: {
+        totalBills,
+        totalPaid,
+        advanceBalance: customer.advanceBalance || 0,
+        outstanding,
+      },
+    });
   } catch (error: any) {
     console.error("Get Customer Detail API Error:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
@@ -56,6 +81,11 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     customer.status = data.status ?? customer.status;
     customer.photo = data.photo !== undefined ? data.photo : customer.photo;
     customer.joiningDate = data.joiningDate ? new Date(data.joiningDate) : customer.joiningDate;
+    customer.dietPreference = data.dietPreference ?? customer.dietPreference;
+    customer.pricingType = data.pricingType ?? customer.pricingType;
+    if (data.specialPrices !== undefined) {
+      customer.specialPrices = data.specialPrices;
+    }
 
     if (data.username) {
       // Check if username unique

@@ -51,19 +51,19 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={{ toast, success, error, info, warning }}>
       {children}
       {/* Toast Portal Overlay */}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 w-full max-w-sm">
+      <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-[60] flex flex-col gap-2 w-[calc(100%-2rem)] max-w-sm lg:bottom-4">
         {toasts.map((t) => {
           let bgClass = "bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-50";
           let icon = <Info className="h-5 w-5 text-blue-500" />;
 
           if (t.type === "success") {
-            bgClass = "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/50 text-emerald-900 dark:text-emerald-50";
+            bgClass = "bg-emerald-50 dark:bg-emerald-950 border-emerald-200 dark:border-emerald-900/50 text-emerald-900 dark:text-emerald-50";
             icon = <CheckCircle className="h-5 w-5 text-emerald-500" />;
           } else if (t.type === "error") {
-            bgClass = "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900/50 text-rose-900 dark:text-rose-50";
+            bgClass = "bg-rose-50 dark:bg-rose-950 border-rose-200 dark:border-rose-900/50 text-rose-900 dark:text-rose-50";
             icon = <AlertCircle className="h-5 w-5 text-rose-500" />;
           } else if (t.type === "warning") {
-            bgClass = "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/50 text-amber-900 dark:text-amber-50";
+            bgClass = "bg-amber-50 dark:bg-amber-950 border-amber-200 dark:border-amber-900/50 text-amber-900 dark:text-amber-50";
             icon = <AlertTriangle className="h-5 w-5 text-amber-500" />;
           }
 
@@ -80,6 +80,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               </div>
               <button
                 onClick={() => removeToast(t.id)}
+                aria-label="Dismiss message"
                 className="flex-shrink-0 ml-2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-primary/20 rounded-md"
               >
                 <X className="h-4 w-4" />

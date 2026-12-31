@@ -3,8 +3,10 @@
 import React, { useState, useEffect, use } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
-import { ArrowLeft, Printer, Download, Trash2, Loader2, CreditCard, QrCode, CheckCircle, AlertCircle } from "lucide-react";
+import { ArrowLeft, Printer, Download, Trash2, Loader2, CreditCard, QrCode, CheckCircle, AlertCircle, Edit2, PlusCircle } from "lucide-react";
 import Link from "next/link";
+import { InvoiceTotals } from "@/components/InvoiceTotals";
+import { formatBillingPeriod } from "@/lib/date-utils";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -22,7 +24,54 @@ interface ExtraItemDetail {
   amount: number;
 }
 
+interface DailyRecord {
+  date: string;
+  dayOfWeek: string;
+  morningMeal: "none" | "half" | "full";
+  morningPrice: number;
+  nightMeal: "none" | "half" | "full";
+  nightPrice: number;
+  isHoliday: boolean;
+  holidayReason?: string;
+  extras: {
+    name: string;
+    quantity: number;
+    price: number;
+    amount: number;
+  }[];
+  totalPrice: number;
+}
+
+interface BillAdjustmentChange {
+  itemName: string;
+  oldQty: number;
+  newQty: number;
+  oldRate: number;
+  newRate: number;
+  oldAmount: number;
+  newAmount: number;
+}
+
+interface BillAdjustmentHistory {
+  changedBy: string;
+  changedAt: string;
+  reason: string;
+  originalAmount: number;
+  adjustmentAmount: number;
+  finalAmount: number;
+  changes: BillAdjustmentChange[];
+}
+
+interface MenuItem {
+  _id: string;
+  name: string;
+  price: number;
+  isActive: boolean;
+}
+
 interface BillData {
+  isCarriedForward?: boolean;
+  carriedForwardTo?: string;
   _id: string;
   billNumber: string;
   customerId: {
@@ -30,6 +79,7 @@ interface BillData {
     name: string;
     mobile: string;
     address: string;
+    pricingType?: "standard" | "special";
   };
   billingPeriodStart: string;
   billingPeriodEnd: string;
@@ -39,10 +89,17 @@ interface BillData {
   advancePayment: number;
   previousBalance: number;
   finalTotal: number;
+  originalTotal?: number;
+  adjustmentAmount?: number;
+  isAdjusted?: boolean;
+  adjustmentReason?: string;
+  adjustmentHistory?: BillAdjustmentHistory[];
   paymentStatus: string;
+  status?: "ACTIVE" | "SUPERSEDED" | "CANCELLED";
   amountPaid: number;
   notes?: string;
   createdAt: string;
+  dailyRecords?: DailyRecord[];
 }
 
 interface BusinessSettings {
@@ -50,6 +107,7 @@ interface BusinessSettings {
   address: string;
   contactNumber: string;
   upiId?: string;
+  upiPhone?: string;
   upiQrCode?: string;
 }
 
@@ -64,6 +122,18 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
   const [deleting, setDeleting] = useState(false);
   const [settling, setSettling] = useState(false);
 
+  // Edit fields states
+  const [isEditing, setIsEditing] = useState(false);
+  const [editMealDetails, setEditMealDetails] = useState<MealDetail[]>([]);
+  const [editExtraItemsDetails, setEditExtraItemsDetails] = useState<ExtraItemDetail[]>([]);
+  const [editDiscount, setEditDiscount] = useState(0);
+  const [editAdvancePayment, setEditAdvancePayment] = useState(0);
+  const [editPreviousBalance, setEditPreviousBalance] = useState(0);
+  const [editNotes, setEditNotes] = useState("");
+  const [adjustmentReason, setAdjustmentReason] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+
   const handleUpdateStatus = async (status: "paid" | "pending") => {
     setSettling(true);
     try {
@@ -76,9 +146,9 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
       if (res.ok) {
         success(
           status === "paid"
-            ? "Invoice marked as fully paid"
-            : "Invoice marked as pending",
-          "Invoice Updated"
+            ? "Bill marked paid"
+            : "Bill marked unpaid",
+          "Bill Updated"
         );
         // Refresh bill data
         const billRes = await fetch(`/api/owner/billing/${id}`);
@@ -96,13 +166,48 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
     }
   };
 
+  const handleConfirmEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adjustmentReason.trim()) {
+      error("Enter why you changed the bill");
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      const res = await fetch(`/api/owner/billing/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mealDetails: editMealDetails,
+          extraItemsDetails: editExtraItemsDetails,
+          discount: editDiscount,
+          advancePayment: editAdvancePayment,
+          previousBalance: editPreviousBalance,
+          notes: editNotes,
+          adjustmentReason: adjustmentReason,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to save edits");
+
+      success("Bill updated");
+      setBill(data.bill);
+      setIsEditing(false);
+    } catch (err: any) {
+      error(err.message || "Could not save the bill");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   useEffect(() => {
     async function loadBillAndSettings() {
       setLoading(true);
       try {
         // Fetch bill
         const billRes = await fetch(`/api/owner/billing/${id}`);
-        if (!billRes.ok) throw new Error("Invoice not found");
+        if (!billRes.ok) throw new Error("Bill not found");
         const billData = await billRes.json();
         setBill(billData);
 
@@ -112,8 +217,15 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
           const settingsData = await settingsRes.json();
           setSettings(settingsData);
         }
+
+        // Fetch active menu items
+        const menuRes = await fetch("/api/owner/menu");
+        if (menuRes.ok) {
+          const menuData = await menuRes.json();
+          setMenuItems(menuData.filter((m: MenuItem) => m.isActive));
+        }
       } catch (err: any) {
-        error(err.message || "Failed to load invoice details");
+        error(err.message || "Failed to load bill details");
         router.push("/owner/billing");
       } finally {
         setLoading(false);
@@ -123,18 +235,18 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
   }, [id, error, router]);
 
   const handleDelete = async () => {
-    if (!confirm("Are you sure you want to delete this bill? This action is permanent.")) return;
+    if (!confirm("Delete this bill and its linked payments permanently? The dates will be available for billing again.")) return;
     setDeleting(true);
     try {
       const res = await fetch(`/api/owner/billing/${id}`, { method: "DELETE" });
       if (res.ok) {
-        success("Invoice deleted successfully");
+        success("Bill deleted successfully");
         router.push("/owner/billing");
       } else {
         throw new Error();
       }
     } catch (err) {
-      error("Failed to delete invoice");
+      error("Failed to delete bill");
       setDeleting(false);
     }
   };
@@ -149,7 +261,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
     const doc = new jsPDF();
     const messTitle = settings?.messName || "Swami Samartha Mess";
     const messAddr = settings?.address || "123, Main Street, Pune, Maharashtra";
-    const messPhone = settings?.contactNumber || "+91 9876543210";
+    const messPhone = settings?.contactNumber;
 
     // 1. Header Mess Branding
     doc.setFontSize(20);
@@ -159,7 +271,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
     doc.text(messAddr, 14, 26);
-    doc.text(`Contact: ${messPhone}`, 14, 31);
+    if (messPhone) doc.text(`Contact: ${messPhone}`, 14, 31);
 
     // Divider Line
     doc.setDrawColor(200, 200, 200);
@@ -168,14 +280,12 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
     // 2. Invoice Meta Details
     doc.setFontSize(10);
     doc.setFont("helvetica", "bold");
-    doc.text(`INVOICE STATEMENT: ${bill.billNumber}`, 14, 45);
+    doc.text(`BILL NO.: ${bill.billNumber}`, 14, 45);
 
     doc.setFont("helvetica", "normal");
     doc.text(`Bill Date: ${new Date(bill.createdAt).toLocaleDateString()}`, 14, 51);
     doc.text(
-      `Billing Cycle: ${new Date(bill.billingPeriodStart).toLocaleDateString()} - ${new Date(
-        bill.billingPeriodEnd
-      ).toLocaleDateString()}`,
+      `Billing Cycle: ${formatBillingPeriod(bill.billingPeriodStart, bill.billingPeriodEnd)}`,
       14,
       57
     );
@@ -188,37 +298,49 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
     doc.text(`Mobile: ${bill.customerId?.mobile || "-"}`, 120, 57);
     doc.text(`Address: ${bill.customerId?.address || "-"}`, 120, 63);
 
-    // 3. Itemized Table Columns
+    // 3. Daily Ledger Table Columns
     const tableBody: any[] = [];
 
-    // Add meals
-    bill.mealDetails.forEach((m) => {
-      let label = m.type;
-      if (m.type === "morning_full") label = "Morning Full Tiffin";
-      else if (m.type === "morning_half") label = "Morning Half Tiffin";
-      else if (m.type === "night_full") label = "Night Full Tiffin";
-      else if (m.type === "night_half") label = "Night Half Tiffin";
+    bill.dailyRecords?.forEach((record) => {
+      const dateObj = new Date(record.date);
+      const formattedDate = `${dateObj.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+      })} (${record.dayOfWeek.substring(0, 3)})`;
 
-      tableBody.push([label, m.quantity, `Rs. ${m.rate}`, `Rs. ${m.amount}`]);
-    });
+      let mealsText = "";
+      if (record.isHoliday) {
+        mealsText = `Holiday: ${record.holidayReason || "Closed"}`;
+      } else {
+        const mealParts: string[] = [];
+        if (record.morningMeal !== "none") {
+          mealParts.push(`Lunch: ${record.morningMeal === "full" ? "Full" : "Half"} (Rs. ${record.morningPrice})`);
+        }
+        if (record.nightMeal !== "none") {
+          mealParts.push(`Dinner: ${record.nightMeal === "full" ? "Full" : "Half"} (Rs. ${record.nightPrice})`);
+        }
+        mealsText = mealParts.join("\n") || "No meals";
+      }
 
-    // Add extras
-    bill.extraItemsDetails.forEach((e) => {
-      tableBody.push([e.name, e.quantity, `Rs. ${e.rate}`, `Rs. ${e.amount}`]);
+      const extrasText = record.extras
+        .map((e) => `${e.name} x${e.quantity} (Rs. ${e.amount})`)
+        .join("\n") || "-";
+
+      tableBody.push([formattedDate, mealsText, extrasText, `Rs. ${record.totalPrice}`]);
     });
 
     // Auto Table Generation
     autoTable(doc, {
       startY: 72,
-      head: [["Item Name / Service", "Qty", "Rate", "Total"]],
+      head: [["Date & Day", "Tiffin Meals", "Extras", "Cost"]],
       body: tableBody,
       headStyles: { fillColor: [99, 102, 241], fontSize: 9, font: "helvetica", fontStyle: "bold" },
-      bodyStyles: { fontSize: 9, font: "helvetica" },
+      bodyStyles: { fontSize: 8, font: "helvetica" },
       columnStyles: {
-        0: { cellWidth: 80 },
-        1: { cellWidth: 20, halign: "center" },
-        2: { cellWidth: 40, halign: "right" },
-        3: { cellWidth: 42, halign: "right" },
+        0: { cellWidth: 32 },
+        1: { cellWidth: 68 },
+        2: { cellWidth: 62 },
+        3: { cellWidth: 28, halign: "right" },
       },
     });
 
@@ -231,14 +353,14 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
     let currentY = finalY;
 
     // Previous Balance
-    doc.text("Previous Balance Due:", 120, currentY);
+    doc.text("Old Dues:", 120, currentY);
     doc.text(`Rs. ${bill.previousBalance}`, 196, currentY, { align: "right" });
     currentY += 6;
 
     // Subtotal (Meals + Extras)
     const mealSub = bill.mealDetails.reduce((sum, m) => sum + m.amount, 0);
     const extSub = bill.extraItemsDetails.reduce((sum, e) => sum + e.amount, 0);
-    doc.text("Current Cycle Charges:", 120, currentY);
+    doc.text("New Charges:", 120, currentY);
     doc.text(`Rs. ${mealSub + extSub}`, 196, currentY, { align: "right" });
     currentY += 6;
 
@@ -251,7 +373,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
 
     // Advance
     if (bill.advancePayment > 0) {
-      doc.text("Advance Payment:", 120, currentY);
+      doc.text("Advance Used:", 120, currentY);
       doc.text(`- Rs. ${bill.advancePayment}`, 196, currentY, { align: "right" });
       currentY += 6;
     }
@@ -261,52 +383,96 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
     doc.line(120, currentY, 196, currentY);
     currentY += 6;
 
-    // Final Total
+    // Amount Payable
     doc.setFont("helvetica", "bold");
-    doc.text("Final Total Amount:", 120, currentY);
+    doc.text("Amount to Pay:", 120, currentY);
     doc.text(`Rs. ${bill.finalTotal}`, 196, currentY, { align: "right" });
     currentY += 6;
 
-    // Amount Paid
+    // Bill Payment
     doc.setFont("helvetica", "normal");
-    doc.text("Amount Paid:", 120, currentY);
+    doc.text("Paid on This Bill:", 120, currentY);
     doc.text(`Rs. ${bill.amountPaid}`, 196, currentY, { align: "right" });
     currentY += 6;
 
     // Net Outstanding
     doc.setFont("helvetica", "bold");
-    doc.text("Net Balance Due:", 120, currentY);
-    doc.text(`Rs. ${bill.finalTotal - bill.amountPaid}`, 196, currentY, { align: "right" });
+    doc.text("Amount Due (Baki):", 120, currentY);
+    doc.text(`Rs. ${Math.max(0, bill.finalTotal - bill.amountPaid)}`, 196, currentY, { align: "right" });
+    currentY += 10;
 
     // Payment notice & UPI ID
-    if (settings?.upiId) {
+    const paymentOptions = [settings?.upiId, settings?.upiPhone].filter(Boolean);
+    if (paymentOptions.length) {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(8);
-      doc.text(`Please pay via UPI to: ${settings.upiId}`, 14, finalY + 5);
-      doc.text("Thank you for your business!", 14, finalY + 11);
+      doc.text(`Pay by UPI: ${paymentOptions.join(" or ")}`, 14, currentY);
+      doc.text("Thank you for your business!", 14, currentY + 6);
     } else {
       doc.setFontSize(8);
-      doc.text("Thank you for your business!", 14, finalY + 5);
+      doc.text("Thank you for your business!", 14, currentY);
     }
 
     // Save document
-    doc.save(`Invoice-${bill.billNumber}.pdf`);
+    doc.save(`Bill-${bill.billNumber}.pdf`);
   };
 
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-3">
         <Loader2 className="h-10 w-10 text-primary animate-spin" />
-        <p className="text-sm text-muted-foreground">Loading invoice view...</p>
+        <p className="text-sm text-muted-foreground">Loading bill...</p>
       </div>
     );
   }
 
   if (!bill) return null;
+  if (bill.isCarriedForward) {
+    return (
+      <div className="mx-auto max-w-lg rounded-xl border border-border bg-card p-6 space-y-3">
+        <h2 className="font-bold">{bill.billNumber} &middot; Amount added to a newer bill</h2>
+        <p>This amount is in the new bill. Do not pay it again.</p>
+        <Link className="font-semibold text-primary" href={bill.carriedForwardTo ? "/owner/billing/" + bill.carriedForwardTo : "/owner/billing"}>
+          {bill.carriedForwardTo ? "View next bill" : "View active bills"}
+        </Link>
+      </div>
+    );
+  }
 
-  const mealSubtotal = bill.mealDetails.reduce((sum, m) => sum + m.amount, 0);
-  const extrasSubtotal = bill.extraItemsDetails.reduce((sum, e) => sum + e.amount, 0);
-  const outstanding = bill.finalTotal - bill.amountPaid;
+  const halfTiffinCount = bill.mealDetails
+    .filter((meal) => meal.type.endsWith("_half"))
+    .reduce((sum, meal) => sum + meal.quantity, 0);
+  const fullTiffinCount = bill.mealDetails
+    .filter((meal) => meal.type.endsWith("_full"))
+    .reduce((sum, meal) => sum + meal.quantity, 0);
+  const extraItemQuantities = bill.extraItemsDetails.reduce<Record<string, { name: string; quantity: number }>>(
+    (items, item) => {
+      const normalizedName = item.name.trim().toLowerCase();
+      const name = normalizedName.includes("chapati")
+        ? "Chapati"
+        : normalizedName.includes("bhaji") || normalizedName.includes("bhaju")
+          ? "Bhaji"
+          : item.name.trim();
+      const key = name.toLowerCase();
+      const entry = items[key] ?? (items[key] = { name, quantity: 0 });
+      entry.quantity += item.quantity;
+      return items;
+    },
+    {}
+  );
+  const extraItemsSummary = Object.values(extraItemQuantities).sort((a, b) => {
+    const priority = (name: string) => name.toLowerCase() === "chapati" ? 0 : name.toLowerCase() === "bhaji" ? 1 : 2;
+    return priority(a.name) - priority(b.name) || a.name.localeCompare(b.name);
+  });
+
+
+
+  // Edit live calculations
+  const newMealSum = editMealDetails.reduce((sum, m) => sum + (m.quantity * m.rate), 0);
+  const newExtraSum = editExtraItemsDetails.reduce((sum, e) => sum + (e.quantity * e.rate), 0);
+  const newSubtotal = newMealSum + newExtraSum + editPreviousBalance;
+  const newFinalTotal = Math.max(0, newSubtotal - editDiscount - editAdvancePayment);
+  const editAdjustmentAmount = newFinalTotal - (bill.originalTotal || bill.finalTotal);
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto animate-in fade-in duration-300">
@@ -317,7 +483,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Invoices</span>
+          <span>Back to Bills</span>
         </Link>
 
         <div className="flex flex-wrap gap-2">
@@ -325,27 +491,49 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
             <button
               onClick={() => handleUpdateStatus("paid")}
               disabled={settling}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg hover-lift transition cursor-pointer shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3 min-h-11 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg hover-lift transition cursor-pointer shadow-sm"
             >
               {settling ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <CheckCircle className="h-3.5 w-3.5" />
               )}
-              <span>Mark as Paid</span>
+              <span>Mark Paid</span>
             </button>
           ) : (
             <button
               onClick={() => handleUpdateStatus("pending")}
               disabled={settling}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg hover-lift transition cursor-pointer shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3 min-h-11 py-1.5 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg hover-lift transition cursor-pointer shadow-sm"
             >
               {settling ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <AlertCircle className="h-3.5 w-3.5" />
               )}
-              <span>Mark as Pending</span>
+              <span>Mark Unpaid</span>
+            </button>
+          )}
+          {bill.status === "SUPERSEDED" ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 text-xs font-semibold rounded-lg cursor-not-allowed opacity-70">
+              <span>🔒 Old Bill (Replaced)</span>
+            </span>
+          ) : (
+            <button
+              onClick={() => {
+                setEditMealDetails(bill.mealDetails);
+                setEditExtraItemsDetails(bill.extraItemsDetails);
+                setEditDiscount(bill.discount);
+                setEditAdvancePayment(bill.advancePayment);
+                setEditPreviousBalance(bill.previousBalance);
+                setEditNotes(bill.notes || "");
+                setAdjustmentReason("");
+                setIsEditing(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-border bg-card hover:bg-muted text-xs font-semibold rounded-lg transition cursor-pointer shadow-sm"
+            >
+              <Edit2 className="h-3.5 w-3.5 text-primary" />
+              <span>Edit Bill</span>
             </button>
           )}
           <button
@@ -353,11 +541,11 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
             className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-border bg-card hover:bg-muted text-xs font-semibold rounded-lg transition cursor-pointer"
           >
             <Printer className="h-3.5 w-3.5" />
-            <span>Print Invoice</span>
+            <span>Print Bill</span>
           </button>
           <button
             onClick={handleDownloadPDF}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary/95 text-white text-xs font-semibold rounded-lg hover-lift transition cursor-pointer shadow-sm"
+            className="inline-flex items-center gap-1.5 px-3 min-h-11 py-1.5 bg-primary hover:bg-primary/95 text-white text-sm font-semibold rounded-lg hover-lift transition cursor-pointer shadow-sm"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Download PDF</span>
@@ -373,8 +561,286 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
         </div>
       </div>
 
-      {/* Main Invoice Card Layout */}
-      <div className="print-card bg-card border border-border rounded-3xl p-8 md:p-12 shadow-md space-y-8 relative overflow-hidden">
+      {isEditing ? (
+        <form onSubmit={handleConfirmEdit} className="bg-card border border-border rounded-3xl p-8 md:p-12 shadow-md space-y-6 no-print">
+          <div className="flex items-center justify-between border-b border-border pb-4">
+            <div>
+              <h3 className="text-lg font-bold text-foreground">Edit Bill {bill.billNumber}</h3>
+              <p className="text-xs text-muted-foreground">Change the number of tiffins, rates, extras or discount. Then save.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsEditing(false)}
+              className="text-xs font-bold text-muted-foreground hover:text-foreground px-3 py-1.5 border border-border rounded-lg cursor-pointer"
+            >
+              Cancel Edit
+            </button>
+          </div>
+
+          {/* Standard Meals Edit Grid */}
+          <div className="space-y-3">
+            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">Regular Tiffins</span>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {(["morning_full", "morning_half", "night_full", "night_half"] as const).map((type) => {
+                const existing = editMealDetails.find((m) => m.type === type) || { type, quantity: 0, rate: 80, amount: 0 };
+                return (
+                  <div key={type} className="p-4 bg-muted/40 border border-border rounded-2xl flex items-center justify-between gap-4">
+                    <span className="capitalize text-xs font-bold text-foreground">{type.replace("_", " ")}</span>
+                    <div className="flex items-center gap-3">
+                      <div>
+                        <label className="text-[9px] text-muted-foreground block mb-0.5">Qty</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={existing.quantity}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            const updated = [...editMealDetails];
+                            const idx = updated.findIndex((m) => m.type === type);
+                            if (idx > -1) {
+                              updated[idx].quantity = val;
+                              updated[idx].amount = val * updated[idx].rate;
+                            } else {
+                              updated.push({ type, quantity: val, rate: 80, amount: val * 80 });
+                            }
+                            setEditMealDetails(updated);
+                          }}
+                          className="w-16 px-2 py-1 bg-card border border-border rounded text-xs font-bold text-center"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[9px] text-muted-foreground block mb-0.5">Rate (₹)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={existing.rate}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            const updated = [...editMealDetails];
+                            const idx = updated.findIndex((m) => m.type === type);
+                            if (idx > -1) {
+                              updated[idx].rate = val;
+                              updated[idx].amount = existing.quantity * val;
+                            } else {
+                              updated.push({ type, quantity: 0, rate: val, amount: 0 });
+                            }
+                            setEditMealDetails(updated);
+                          }}
+                          className="w-16 px-2 py-1 bg-card border border-border rounded text-xs font-bold text-center"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Extra Items Edit Table */}
+          <div className="space-y-3">
+            <div className="flex justify-between items-center border-b border-border/50 pb-1.5">
+              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">Extra / Custom Items</span>
+              <div className="relative">
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const item = menuItems.find((m) => m._id === e.target.value);
+                    if (item) {
+                      const existing = editExtraItemsDetails.find((ext) => ext.name === item.name);
+                      if (existing) {
+                        existing.quantity += 1;
+                        existing.amount = existing.quantity * existing.rate;
+                        setEditExtraItemsDetails([...editExtraItemsDetails]);
+                      } else {
+                        setEditExtraItemsDetails([
+                          ...editExtraItemsDetails,
+                          { name: item.name, quantity: 1, rate: item.price, amount: item.price }
+                        ]);
+                      }
+                    }
+                  }}
+                  className="px-2 py-1 text-xs border border-border bg-card rounded font-bold cursor-pointer"
+                >
+                  <option value="">+ Add Extra Item</option>
+                  {menuItems.map((m) => (
+                    <option key={m._id} value={m._id}>{m.name} (₹{m.price})</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {editExtraItemsDetails.length === 0 ? (
+              <p className="text-[11px] text-muted-foreground italic py-2">No extra items added to this bill yet.</p>
+            ) : (
+              <div className="border border-border rounded-xl overflow-hidden text-xs">
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="bg-muted/70 text-[9px] uppercase font-bold text-muted-foreground border-b border-border">
+                      <th className="px-3 py-2">Item Name</th>
+                      <th className="px-3 py-2 text-center">Qty</th>
+                      <th className="px-3 py-2 text-center">Rate</th>
+                      <th className="px-3 py-2 text-right">Total</th>
+                      <th className="px-3 py-2 text-center">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/60 font-semibold text-foreground">
+                    {editExtraItemsDetails.map((ext, extIdx) => (
+                      <tr key={extIdx} className="hover:bg-muted/5">
+                        <td className="px-3 py-2">{ext.name}</td>
+                        <td className="px-3 py-2 text-center">
+                          <input
+                            type="number"
+                            min="1"
+                            value={ext.quantity}
+                            onChange={(e) => {
+                              const val = Number(e.target.value);
+                              const updated = [...editExtraItemsDetails];
+                              updated[extIdx].quantity = val;
+                              updated[extIdx].amount = val * ext.rate;
+                              setEditExtraItemsDetails(updated);
+                            }}
+                            className="w-12 px-1 py-0.5 bg-muted border border-border rounded text-center font-bold"
+                          />
+                        </td>
+                        <td className="px-3 py-2 text-center">
+                          <input
+                            type="number"
+                            min="0"
+                            value={ext.rate}
+                            onChange={(e) => {
+                              const val = Number(e.target.value);
+                              const updated = [...editExtraItemsDetails];
+                              updated[extIdx].rate = val;
+                              updated[extIdx].amount = ext.quantity * val;
+                              setEditExtraItemsDetails(updated);
+                            }}
+                            className="w-16 px-1 py-0.5 bg-muted border border-border rounded text-center font-bold"
+                          />
+                        </td>
+                        <td className="px-3 py-2 text-right">₹{ext.amount}</td>
+                        <td className="px-3 py-2 text-center">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const updated = [...editExtraItemsDetails];
+                              updated.splice(extIdx, 1);
+                              setEditExtraItemsDetails(updated);
+                            }}
+                            className="text-rose-500 hover:text-rose-600 font-bold cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Adjustments: Discount, Advance, Previous balance */}
+          <div className="grid sm:grid-cols-3 gap-4 border-t border-border pt-4">
+            <div>
+              <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">Discount (₹)</label>
+              <input
+                type="number"
+                min="0"
+                value={editDiscount}
+                onChange={(e) => setEditDiscount(Number(e.target.value))}
+                className="w-full px-3 py-2 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">Advance Used (₹)</label>
+              <input
+                type="number"
+                min="0"
+                value={editAdvancePayment}
+                onChange={(e) => setEditAdvancePayment(Number(e.target.value))}
+                className="w-full px-3 py-2 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">Previous Balance (₹)</label>
+              <input
+                type="number"
+                min="0"
+                value={editPreviousBalance}
+                readOnly
+                className="w-full px-3 py-2 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
+              />
+            </div>
+          </div>
+
+          {/* Live Totals Math */}
+          <div className="border-t border-border pt-4 p-4 bg-muted/40 rounded-2xl flex flex-wrap justify-between items-center gap-4 text-xs font-bold">
+            <div>
+              <span className="text-muted-foreground">Original Total:</span>
+              <span className="font-extrabold text-foreground ml-1.5">₹{bill.originalTotal || bill.finalTotal}</span>
+            </div>
+            <div>
+              <span className="text-muted-foreground">Change in Amount:</span>
+              <span className={`font-extrabold ml-1.5 ${editAdjustmentAmount >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                {editAdjustmentAmount >= 0 ? '+' : ''}₹{editAdjustmentAmount}
+              </span>
+            </div>
+            <div className="text-base font-black">
+              <span className="text-foreground">New Bill Total:</span>
+              <span className="text-primary ml-1.5">₹{newFinalTotal}</span>
+            </div>
+          </div>
+
+          {/* Reason for Edit */}
+          <div>
+            <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
+              Why are you changing the bill? <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={adjustmentReason}
+              onChange={(e) => setAdjustmentReason(e.target.value)}
+              placeholder="e.g. Extra tiffins recorded by mistake"
+              className="w-full px-3 py-2.5 bg-muted border border-transparent rounded-xl focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
+            />
+          </div>
+
+          {/* Notes field */}
+          <div>
+            <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
+              Notes (Optional)
+            </label>
+            <input
+              type="text"
+              value={editNotes}
+              onChange={(e) => setEditNotes(e.target.value)}
+              placeholder="e.g. Customer on vacation last week"
+              className="w-full px-3 py-2.5 bg-muted border border-transparent rounded-xl focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
+            />
+          </div>
+
+          {/* Save Button */}
+          <div className="border-t border-border pt-4 flex gap-3 justify-end">
+            <button
+              type="button"
+              onClick={() => setIsEditing(false)}
+              className="px-4 py-2 border border-border hover:bg-muted text-sm font-semibold rounded-xl transition cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingEdit}
+              className="px-4 py-2 bg-primary hover:bg-primary/95 text-white font-semibold text-sm rounded-xl hover-lift shadow transition flex items-center gap-1.5 cursor-pointer"
+            >
+              {savingEdit ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              <span>Save Bill Changes</span>
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="print-card bg-card border border-border rounded-2xl p-4 sm:p-8 md:p-12 shadow-sm space-y-5 sm:space-y-8 wrap-anywhere relative overflow-hidden">
         {/* Decorative corner seal */}
         <div className="absolute top-0 right-0 w-24 h-24 overflow-hidden pointer-events-none no-print">
           <div className={`absolute top-4 right-[-30px] rotate-45 text-center text-[10px] font-extrabold uppercase py-1 w-32 shadow-sm ${
@@ -389,20 +855,36 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
         {/* Brand Header */}
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 border-b border-border pb-6">
           <div>
-            <h2 className="text-xl md:text-2xl font-extrabold tracking-tight">
+            <h2 className="pr-12 font-display text-xl md:text-2xl font-bold tracking-tight">
               {settings?.messName || "Swami Samartha Mess"}
             </h2>
             <p className="text-xs text-muted-foreground mt-1 max-w-sm">
               {settings?.address || "123, Main Street, Pune, Maharashtra"}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Contact: {settings?.contactNumber || "+91 9876543210"}
+              {settings?.contactNumber && (
+                <a href={`tel:${settings.contactNumber.replace(/[^+\d]/g, "")}`} className="hover:underline">
+                  Contact: {settings.contactNumber}
+                </a>
+              )}
             </p>
+            <div className="flex flex-wrap gap-2 mt-2">
+              {bill.customerId?.pricingType === "special" && (
+                <span className="text-[9px] bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 font-bold px-2 py-0.5 rounded-full inline-block shadow-sm">
+                  ⭐ Special Rates
+                </span>
+              )}
+              {bill.isAdjusted && (
+                <span className="text-[9px] bg-violet-100 text-violet-800 dark:bg-violet-950/40 dark:text-violet-400 font-bold px-2 py-0.5 rounded-full inline-block shadow-sm">
+                  ✏️ Updated Bill
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="text-left md:text-right">
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
-              Invoice Statement
+              Bill Details
             </span>
             <span className="text-lg md:text-xl font-black block mt-0.5">{bill.billNumber}</span>
             <span className="text-xs text-muted-foreground block mt-1">
@@ -412,7 +894,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
         </div>
 
         {/* Customer & Period Block */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-muted/40 border border-border p-5 rounded-2xl">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-muted/40 border border-border p-4 rounded-2xl">
           <div>
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
               Billed To:
@@ -423,58 +905,90 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
           </div>
           <div className="md:text-right">
             <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">
-              Billing Period:
+              Bill Dates:
             </span>
             <span className="font-extrabold text-sm block mt-1">
-              {new Date(bill.billingPeriodStart).toLocaleDateString()} - {new Date(bill.billingPeriodEnd).toLocaleDateString()}
+              {formatBillingPeriod(bill.billingPeriodStart, bill.billingPeriodEnd)}
             </span>
             <span className="text-xs text-muted-foreground block mt-1.5">
-              Cycle: Item-based ledger
+              Charges as per daily entries
             </span>
           </div>
         </div>
 
-        {/* Itemized Table Breakdown */}
+        {/* Daily Ledger Breakdown */}
         <div className="space-y-4">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Itemized Breakdown</h3>
-          <div className="border border-border rounded-xl overflow-hidden">
-            <table className="w-full text-left text-xs md:text-sm font-medium">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily Tiffin Details</h3>
+          <div className="border border-border rounded-xl overflow-hidden overflow-x-auto">
+            <table className="record-list w-full text-left text-xs md:text-sm font-medium">
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-muted-foreground text-[10px] font-bold uppercase">
-                  <th className="px-5 py-3">Description</th>
-                  <th className="px-5 py-3 text-center">Quantity</th>
-                  <th className="px-5 py-3 text-right">Rate</th>
-                  <th className="px-5 py-3 text-right">Amount</th>
+                  <th className="px-5 py-3">Date & Day</th>
+                  <th className="px-5 py-3">Tiffin Meals</th>
+                  <th className="px-5 py-3">Extra Items</th>
+                  <th className="px-5 py-3 text-right">Daily Cost</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {/* Meals */}
-                {bill.mealDetails.map((m, idx) => {
-                  let label = m.type;
-                  if (m.type === "morning_full") label = "Morning Full Tiffin";
-                  else if (m.type === "morning_half") label = "Morning Half Tiffin";
-                  else if (m.type === "night_full") label = "Night Full Tiffin";
-                  else if (m.type === "night_half") label = "Night Half Tiffin";
+                {bill.dailyRecords?.map((record, idx) => {
+                  const hasMeals = record.morningMeal !== "none" || record.nightMeal !== "none";
+                  const hasExtras = record.extras.length > 0;
+                  
+                  const dateObj = new Date(record.date);
+                  const formattedDate = dateObj.toLocaleDateString("en-IN", {
+                    day: "2-digit",
+                    month: "short",
+                  });
+                  const shortDay = record.dayOfWeek.substring(0, 3);
 
                   return (
-                    <tr key={`meal-${idx}`} className="hover:bg-muted/10">
-                      <td className="px-5 py-3.5 font-bold">{label}</td>
-                      <td className="px-5 py-3.5 text-center">{m.quantity}</td>
-                      <td className="px-5 py-3.5 text-right text-muted-foreground">₹{m.rate}</td>
-                      <td className="px-5 py-3.5 text-right font-bold">₹{m.amount}</td>
+                    <tr 
+                      key={`day-${idx}`} 
+                      className={`hover:bg-muted/10 transition ${record.isHoliday ? "bg-zinc-50/50 dark:bg-zinc-900/30 text-muted-foreground" : ""}`}
+                    >
+                      <td data-label="Date" className="px-5 py-3.5 font-bold whitespace-nowrap">
+                        {formattedDate} ({shortDay})
+                      </td>
+                      <td data-label="Tiffins" className="px-5 py-3.5">
+                        {record.isHoliday ? (
+                          <span className="text-[10px] bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 px-2 py-0.5 rounded font-bold uppercase tracking-wide">
+                            Holiday: {record.holidayReason || "Mess Closed"}
+                          </span>
+                        ) : (
+                          <div className="space-y-0.5">
+                            {record.morningMeal !== "none" && (
+                              <div className="text-xs">
+                                <span className="font-bold">Lunch:</span> {record.morningMeal === "full" ? "Full" : "Half"} (₹{record.morningPrice})
+                              </div>
+                            )}
+                            {record.nightMeal !== "none" && (
+                              <div className="text-xs">
+                                <span className="font-bold">Dinner:</span> {record.nightMeal === "full" ? "Full" : "Half"} (₹{record.nightPrice})
+                              </div>
+                            )}
+                            {!hasMeals && <span className="text-xs text-muted-foreground italic">No meals</span>}
+                          </div>
+                        )}
+                      </td>
+                      <td data-label="Extras" className="px-5 py-3.5">
+                        {hasExtras ? (
+                          <div className="space-y-0.5">
+                            {record.extras.map((extra, eIdx) => (
+                              <div key={eIdx} className="text-xs">
+                                {extra.name} x {extra.quantity} (₹{extra.amount})
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-muted-foreground italic">-</span>
+                        )}
+                      </td>
+                      <td data-label="Day total" className="px-5 py-3.5 text-right font-extrabold whitespace-nowrap">
+                        ₹{record.totalPrice}
+                      </td>
                     </tr>
                   );
                 })}
-
-                {/* Extras */}
-                {bill.extraItemsDetails.map((e, idx) => (
-                  <tr key={`extra-${idx}`} className="hover:bg-muted/10">
-                    <td className="px-5 py-3.5 font-semibold text-foreground">{e.name}</td>
-                    <td className="px-5 py-3.5 text-center">{e.quantity}</td>
-                    <td className="px-5 py-3.5 text-right text-muted-foreground">₹{e.rate}</td>
-                    <td className="px-5 py-3.5 text-right font-bold">₹{e.amount}</td>
-                  </tr>
-                ))}
               </tbody>
             </table>
           </div>
@@ -514,7 +1028,7 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
               </div>
             ) : (
               <p className="text-xs text-muted-foreground italic">
-                * Note: Register your UPI details in Settings to automatically generate a scan QR Code here.
+                Add your UPI ID and upload your QR in Settings.
               </p>
             )}
             
@@ -523,56 +1037,92 @@ export default function BillDetailPage({ params }: { params: Promise<{ id: strin
                 Notes: {bill.notes}
               </div>
             )}
+
+            <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Tiffins & Extras</h4>
+              <div className="space-y-2 text-sm font-semibold">
+                <div className="flex items-center justify-between">
+                  <span>Half Tiffins</span>
+                  <span>{halfTiffinCount}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span>Full Tiffins</span>
+                  <span>{fullTiffinCount}</span>
+                </div>
+              </div>
+              <div className="border-t border-border pt-3 space-y-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Extra Items</span>
+                {extraItemsSummary.length > 0 ? (
+                  <div className="space-y-2 text-sm font-semibold">
+                    {extraItemsSummary.map((item) => (
+                      <div key={item.name} className="flex items-center justify-between">
+                        <span>{item.name}</span>
+                        <span>{item.quantity}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">No extra items</p>
+                )}
+              </div>
+            </div>
           </div>
 
-          {/* Financial Totals */}
-          <div className="md:col-span-6 flex flex-col gap-2.5 text-xs md:text-sm font-semibold ml-auto w-full max-w-xs">
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span>Previous Balance Due:</span>
-              <span>₹{bill.previousBalance}</span>
-            </div>
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span>Tiffin Meals Subtotal:</span>
-              <span>₹{bill.mealDetails.reduce((sum, m) => sum + m.amount, 0)}</span>
-            </div>
-            <div className="flex items-center justify-between text-muted-foreground">
-              <span>Extra Items Subtotal:</span>
-              <span>₹{extrasSubtotal}</span>
-            </div>
-
-            {bill.discount > 0 && (
-              <div className="flex items-center justify-between text-emerald-600">
-                <span>Discount Applied:</span>
-                <span>- ₹{bill.discount}</span>
-              </div>
-            )}
-
-            {bill.advancePayment > 0 && (
-              <div className="flex items-center justify-between text-emerald-600">
-                <span>Advance Applied:</span>
-                <span>- ₹{bill.advancePayment}</span>
-              </div>
-            )}
-
-            <div className="border-t border-border my-1.5" />
-
-            <div className="flex items-center justify-between text-base font-black">
-              <span>Final Bill Total:</span>
-              <span>₹{bill.finalTotal}</span>
-            </div>
-
-            <div className="flex items-center justify-between text-muted-foreground text-xs">
-              <span>Amount Paid:</span>
-              <span>₹{bill.amountPaid}</span>
-            </div>
-
-            <div className="flex items-center justify-between text-base font-black text-rose-600 border-t border-dashed border-border pt-1.5">
-              <span>Net Balance Due:</span>
-              <span>₹{outstanding}</span>
-            </div>
-          </div>
+          <InvoiceTotals bill={bill} />
         </div>
-      </div>
+        {bill.adjustmentHistory && bill.adjustmentHistory.length > 0 && (
+          <div className="border-t border-border pt-6 mt-6 space-y-4 no-print">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <span>Bill Changes</span>
+            </h3>
+            <div className="space-y-4">
+              {bill.adjustmentHistory.map((history, historyIdx) => (
+                <div key={historyIdx} className="p-4 bg-muted/40 border border-border rounded-xl text-xs space-y-2.5">
+                  <div className="flex justify-between items-start flex-wrap gap-2 border-b border-border/50 pb-2">
+                    <div>
+                      <span className="font-extrabold text-foreground">Changed by: {history.changedBy}</span>
+                      <span className="text-[10px] text-muted-foreground block mt-0.5">
+                        {new Date(history.changedAt).toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="text-right font-semibold">
+                      <span className="text-foreground">Original: ₹{history.originalAmount}</span>
+                      <span className={`block text-[10px] ${history.adjustmentAmount >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        Change: {history.adjustmentAmount >= 0 ? '+' : ''}₹{history.adjustmentAmount}
+                      </span>
+                      <span className="font-black text-foreground block">Final: ₹{history.finalAmount}</span>
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider block">Reason:</span>
+                    <span className="font-semibold text-foreground text-xs">{history.reason}</span>
+                  </div>
+
+                  {history.changes && history.changes.length > 0 && (
+                    <div className="space-y-1.5 mt-2">
+                      <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider block">What changed:</span>
+                      <div className="divide-y divide-border/40 border border-border/40 rounded-lg overflow-hidden bg-card">
+                        {history.changes.map((change, changeIdx) => (
+                          <div key={changeIdx} className="p-2.5 flex justify-between items-center text-[11px] hover:bg-muted/10 font-medium">
+                            <span className="capitalize text-foreground font-bold">{change.itemName}</span>
+                            <div className="flex gap-x-4 text-muted-foreground">
+                              <span>Qty: {change.oldQty} → {change.newQty} (Change: {change.newQty - change.oldQty})</span>
+                              <span>Rate: ₹{change.oldRate} → ₹{change.newRate}</span>
+                              <span className="font-bold text-foreground">Amount: ₹{change.oldAmount} → ₹{change.newAmount}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        </div>
+      )}
     </div>
   );
 }

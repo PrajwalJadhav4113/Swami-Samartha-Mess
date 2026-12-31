@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, use } from "react";
+import React, { useState, useEffect, use, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
+import { CustomerExcelButton } from "@/components/CustomerExcelButton";
 import {
   User,
   Phone,
@@ -22,6 +23,17 @@ import {
   Save
 } from "lucide-react";
 import Link from "next/link";
+import { formatBillingPeriod } from "@/lib/date-utils";
+import useSWR, { mutate as globalMutate } from "swr";
+
+const fetcher = async <T,>(url: string): Promise<T> => {
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.error || "Failed to load customer data");
+  }
+  return response.json();
+};
 
 interface CustomerDetail {
   _id: string;
@@ -30,10 +42,32 @@ interface CustomerDetail {
   mobile: string;
   address: string;
   username: string;
-  status: "active" | "inactive";
+  status: "pending" | "active" | "inactive" | "rejected";
   joiningDate: string;
   notes?: string;
+  defaultRate?: number;
+  fixedDiscount?: number;
+  dietPreference?: "veg" | "both";
+  pricingType?: "standard" | "special";
+  specialPrices?: Record<string, number>;
+  advanceBalance?: number;
+  financials?: {
+    totalBills: number;
+    totalPaid: number;
+    advanceBalance: number;
+    outstanding: number;
+  };
 }
+
+interface MenuItem {
+  _id: string;
+  name: string;
+  category: string;
+  price: number;
+  specialPrice: number;
+  isActive: boolean;
+}
+
 
 interface MealRecord {
   _id: string;
@@ -59,6 +93,7 @@ interface BillData {
   finalTotal: number;
   amountPaid: number;
   paymentStatus: "pending" | "paid" | "partially_paid";
+  status?: "ACTIVE" | "SUPERSEDED" | "CANCELLED";
   createdAt: string;
 }
 
@@ -68,6 +103,12 @@ interface PaymentData {
   paymentDate: string;
   paymentMode: string;
   transactionReference?: string;
+  paymentType?: "BILL_PAYMENT" | "ADVANCE";
+  remainingAmount?: number;
+  allocations?: {
+    billId?: { billNumber: string };
+    amountApplied: number;
+  }[];
   billId?: { billNumber: string };
 }
 
@@ -76,6 +117,12 @@ interface HolidayData {
   startDate: string;
   endDate: string;
   reason: string;
+  customerId?: string | { _id: string };
+}
+
+interface CustomerMealsData {
+  mealRecords: MealRecord[];
+  extraItems: ExtraMealItem[];
 }
 
 export default function CustomerProfile({ params }: { params: Promise<{ id: string }> }) {
@@ -83,16 +130,56 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
   const router = useRouter();
   const { success, error } = useToast();
 
-  const [activeTab, setActiveTab] = useState<"info" | "meals" | "bills" | "payments" | "holidays">("info");
-  const [loading, setLoading] = useState(true);
-  const [customer, setCustomer] = useState<CustomerDetail | null>(null);
+  const customerKey = `/api/owner/customers/${id}`;
+  const mealsKey = `${customerKey}/meals`;
+  const billsKey = `/api/owner/billing?customerId=${encodeURIComponent(id)}&includeSuperseded=true`;
+  const paymentsKey = `/api/owner/payments?customerId=${encodeURIComponent(id)}`;
+  const holidaysKey = "/api/owner/holidays";
+  const menuKey = "/api/owner/menu";
 
-  // Tab Data states
-  const [mealRecords, setMealRecords] = useState<MealRecord[]>([]);
-  const [extraItems, setExtraItems] = useState<ExtraMealItem[]>([]);
-  const [bills, setBills] = useState<BillData[]>([]);
-  const [payments, setPayments] = useState<PaymentData[]>([]);
-  const [holidays, setHolidays] = useState<HolidayData[]>([]);
+  const {
+    data: customer,
+    error: customerError,
+    isLoading: customerLoading,
+    mutate: mutateCustomer,
+  } = useSWR<CustomerDetail>(customerKey, fetcher, {
+    revalidateOnFocus: true,
+    dedupingInterval: 10000,
+  });
+  const { data: mealsData, isLoading: mealsLoading } = useSWR<CustomerMealsData>(mealsKey, fetcher, {
+    revalidateOnFocus: true,
+    dedupingInterval: 10000,
+  });
+  const { data: billsData, isLoading: billsLoading } = useSWR<BillData[]>(billsKey, fetcher, {
+    revalidateOnFocus: true,
+    dedupingInterval: 10000,
+  });
+  const { data: paymentsData, isLoading: paymentsLoading, mutate: mutatePayments } = useSWR<PaymentData[]>(paymentsKey, fetcher, {
+    revalidateOnFocus: true,
+    dedupingInterval: 10000,
+  });
+  const { data: holidaysData, isLoading: holidaysLoading, mutate: mutateHolidays } = useSWR<HolidayData[]>(holidaysKey, fetcher, {
+    revalidateOnFocus: true,
+    dedupingInterval: 30000,
+  });
+  const { data: menuData, isLoading: menuLoading } = useSWR<MenuItem[]>(menuKey, fetcher, {
+    revalidateOnFocus: true,
+    dedupingInterval: 30000,
+  });
+
+  const mealRecords = mealsData?.mealRecords ?? [];
+  const extraItems = mealsData?.extraItems ?? [];
+  const bills = billsData ?? [];
+  const payments = paymentsData ?? [];
+  const holidays = (holidaysData ?? []).filter((holiday) =>
+    typeof holiday.customerId === "string"
+      ? holiday.customerId === id
+      : holiday.customerId?._id === id
+  );
+  const menuItems = (menuData ?? []).filter((item) => item.isActive);
+  const loading = customerLoading || mealsLoading || billsLoading || paymentsLoading || holidaysLoading || menuLoading;
+
+  const [activeTab, setActiveTab] = useState<"info" | "meals" | "bills" | "payments" | "holidays">("info");
 
   // Edit fields states
   const [editName, setEditName] = useState("");
@@ -101,8 +188,13 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
   const [editUsername, setEditUsername] = useState("");
   const [editPassword, setEditPassword] = useState("");
   const [editNotes, setEditNotes] = useState("");
-  const [editStatus, setEditStatus] = useState<"active" | "inactive">("active");
+  const [editDietPreference, setEditDietPreference] = useState<"veg" | "both">("both");
+  const [editStatus, setEditStatus] = useState<"pending" | "active" | "inactive" | "rejected">("active");
+  const [editDefaultRate, setEditDefaultRate] = useState<number | "">("");
+  const [editFixedDiscount, setEditFixedDiscount] = useState<number>(0);
   const [updating, setUpdating] = useState(false);
+  const [editPricingType, setEditPricingType] = useState<"standard" | "special">("standard");
+  const [editSpecialPrices, setEditSpecialPrices] = useState<Record<string, number>>({});
 
   // Add holiday fields
   const [holidayStart, setHolidayStart] = useState("");
@@ -111,6 +203,38 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
   const [addingHoliday, setAddingHoliday] = useState(false);
 
   const [updatingBillId, setUpdatingBillId] = useState<string | null>(null);
+  const initializedCustomerId = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!customer || customer._id !== id || initializedCustomerId.current === id) return;
+
+    initializedCustomerId.current = id;
+    setEditName(customer.name);
+    setEditMobile(customer.mobile);
+    setEditAddress(customer.address);
+    setEditUsername(customer.username);
+    setEditNotes(customer.notes || "");
+    setEditDietPreference(customer.dietPreference || "both");
+    setEditStatus(customer.status);
+    setEditDefaultRate(customer.defaultRate || "");
+    setEditFixedDiscount(customer.fixedDiscount || 0);
+    setEditPricingType(customer.pricingType || "standard");
+    setEditSpecialPrices(customer.specialPrices || {});
+  }, [customer, id]);
+
+  useEffect(() => {
+    if (customerError && !customer) {
+      error(customerError.message || "Customer profile not found");
+      router.push("/owner/customers");
+    }
+  }, [customerError, customer, error, router]);
+
+  const revalidateCustomerListCaches = () =>
+    globalMutate(
+      (key) => typeof key === "string" && key.startsWith("/api/owner/customers?"),
+      undefined,
+      { revalidate: true }
+    );
 
   const handleUpdateBillStatus = async (billId: string, status: "paid" | "pending") => {
     setUpdatingBillId(billId);
@@ -123,21 +247,18 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
 
       if (res.ok) {
         success(
-          status === "paid" ? "Invoice marked as paid" : "Invoice marked as pending",
-          "Invoice Updated"
+          status === "paid" ? "Bill marked paid" : "Bill marked unpaid",
+          "Bill Updated"
         );
-        // Refresh bills list
-        const billsRes = await fetch(`/api/owner/billing?customerId=${id}`);
-        if (billsRes.ok) {
-          const billsData = await billsRes.json();
-          setBills(billsData);
-        }
-        // Also refresh payments if any were recorded/deleted
-        const paymentsRes = await fetch(`/api/owner/payments?customerId=${id}`);
-        if (paymentsRes.ok) {
-          const paymentsData = await paymentsRes.json();
-          setPayments(paymentsData);
-        }
+        await Promise.all([
+          globalMutate(
+            (key) => typeof key === "string" && key.startsWith("/api/owner/billing"),
+            undefined,
+            { revalidate: true }
+          ),
+          mutatePayments(),
+          mutateCustomer(),
+        ]);
       } else {
         throw new Error();
       }
@@ -147,73 +268,6 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
       setUpdatingBillId(null);
     }
   };
-
-  const fetchCustomerData = async () => {
-    try {
-      const res = await fetch(`/api/owner/customers/${id}`);
-      if (!res.ok) throw new Error("Customer profile not found");
-      const data = await res.json();
-      setCustomer(data);
-      
-      // Initialize edit fields
-      setEditName(data.name);
-      setEditMobile(data.mobile);
-      setEditAddress(data.address);
-      setEditUsername(data.username);
-      setEditNotes(data.notes || "");
-      setEditStatus(data.status);
-    } catch (err: any) {
-      error(err.message || "Failed to load customer profile");
-      router.push("/owner/customers");
-    }
-  };
-
-  const fetchTabHistory = async () => {
-    try {
-      // 1. Fetch meals history
-      const mealsRes = await fetch(`/api/owner/customers/${id}/meals`);
-      if (mealsRes.ok) {
-        const mealsData = await mealsRes.json();
-        setMealRecords(mealsData.mealRecords);
-        setExtraItems(mealsData.extraItems);
-      }
-
-      // 2. Fetch bills
-      const billsRes = await fetch(`/api/owner/billing?customerId=${id}`);
-      if (billsRes.ok) {
-        const billsData = await billsRes.json();
-        setBills(billsData);
-      }
-
-      // 3. Fetch payments
-      const paymentsRes = await fetch(`/api/owner/payments?customerId=${id}`);
-      if (paymentsRes.ok) {
-        const paymentsData = await paymentsRes.json();
-        setPayments(paymentsData);
-      }
-
-      // 4. Fetch holidays
-      const holidaysRes = await fetch("/api/owner/holidays");
-      if (holidaysRes.ok) {
-        const holidaysData = await holidaysRes.json();
-        // filter for this specific customer
-        const filtered = holidaysData.filter((h: any) => h.customerId && h.customerId._id === id);
-        setHolidays(filtered);
-      }
-    } catch (err) {
-      console.error("Error loading history tabs:", err);
-    }
-  };
-
-  useEffect(() => {
-    async function loadAll() {
-      setLoading(true);
-      await fetchCustomerData();
-      await fetchTabHistory();
-      setLoading(false);
-    }
-    loadAll();
-  }, [id]);
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -226,6 +280,9 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
         username: editUsername,
         notes: editNotes,
         status: editStatus,
+        dietPreference: editDietPreference,
+        pricingType: editPricingType,
+        specialPrices: editSpecialPrices,
       };
       if (editPassword) payload.password = editPassword;
 
@@ -235,12 +292,22 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
         body: JSON.stringify(payload),
       });
 
+      // Update Pricing
+      await fetch(`/api/owner/customers/${id}/pricing`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          defaultRate: editDefaultRate !== "" ? Number(editDefaultRate) : null,
+          fixedDiscount: Number(editFixedDiscount),
+        })
+      });
+
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to update profile");
 
-      success("Profile updated successfully!");
-      setCustomer(data);
+      success("Customer details saved");
       setEditPassword("");
+      await Promise.all([mutateCustomer(), revalidateCustomerListCaches()]);
     } catch (err: any) {
       error(err.message || "Error updating profile");
     } finally {
@@ -253,7 +320,8 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
     try {
       const res = await fetch(`/api/owner/customers/${id}`, { method: "DELETE" });
       if (res.ok) {
-        success("Customer profile deleted successfully");
+        success("Customer deleted");
+        await revalidateCustomerListCaches();
         router.push("/owner/customers");
       } else {
         throw new Error("Failed to delete customer");
@@ -287,18 +355,11 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
         throw new Error(data.error || "Failed to add holiday");
       }
 
-      success("Holiday successfully logged!");
+      success("Holiday saved");
       setHolidayStart("");
       setHolidayEnd("");
       setHolidayReason("");
-      
-      // refresh holidays tab
-      const holidaysRes = await fetch("/api/owner/holidays");
-      if (holidaysRes.ok) {
-        const holidaysData = await holidaysRes.json();
-        const filtered = holidaysData.filter((h: any) => h.customerId && h.customerId._id === id);
-        setHolidays(filtered);
-      }
+      await mutateHolidays();
     } catch (err: any) {
       error(err.message || "Error recording holiday");
     } finally {
@@ -310,7 +371,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-3">
         <Loader2 className="h-10 w-10 text-primary animate-spin" />
-        <p className="text-sm text-muted-foreground">Retrieving customer portfolio...</p>
+        <p className="text-sm text-muted-foreground">Loading customer details...</p>
       </div>
     );
   }
@@ -322,12 +383,12 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
       {/* Portfolio Info Header Card */}
       <div className="bg-card border border-border rounded-3xl p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <div className="h-16 w-16 rounded-2xl bg-muted border border-border flex items-center justify-center text-2xl font-bold text-zinc-600 dark:text-zinc-300 flex-shrink-0 shadow-inner">
+          <div className="size-11 sm:size-16 rounded-xl bg-accent flex items-center justify-center text-xl font-bold text-primary flex-shrink-0 shadow-inner">
             {customer.name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)}
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-xl md:text-2xl font-extrabold tracking-tight">{customer.name}</h2>
+              <h2 className="font-display text-xl md:text-2xl font-bold wrap-anywhere tracking-tight">{customer.name}</h2>
               <span
                 className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
                   customer.status === "active"
@@ -337,11 +398,16 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
               >
                 {customer.status}
               </span>
+              {customer.pricingType === "special" && (
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 flex items-center gap-1 shadow-sm animate-pulse-subtle">
+                  ⭐ Special Customer
+                </span>
+              )}
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground font-semibold mt-1">
               <span className="flex items-center gap-1">
                 <Phone className="h-3.5 w-3.5" />
-                <span>{customer.mobile}</span>
+                <a href={`tel:${customer.mobile}`} className="font-bold text-leaf">{customer.mobile}</a>
               </span>
               <span className="flex items-center gap-1">
                 <MapPin className="h-3.5 w-3.5" />
@@ -355,32 +421,63 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
           </div>
         </div>
 
-        <button
-          onClick={handleDeleteCustomer}
-          className="inline-flex items-center gap-1.5 px-4 py-2 border border-rose-200 text-rose-600 dark:border-rose-950/40 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 text-xs font-semibold rounded-xl transition cursor-pointer self-start md:self-auto"
-        >
-          <Trash2 className="h-4 w-4" />
-          <span>Delete Profile</span>
-        </button>
+        <div className="flex shrink-0 flex-col gap-3">
+          <CustomerExcelButton customerId={customer._id} />
+          <button
+            onClick={handleDeleteCustomer}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 border border-rose-200 text-rose-600 dark:border-rose-950/40 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 text-xs font-semibold rounded-xl transition cursor-pointer"
+          >
+            <Trash2 className="h-4 w-4" />
+            <span>Delete Customer</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Financial Summary Cards */}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <div className="bg-card border border-border p-3 sm:p-5 rounded-2xl shadow-sm flex flex-col justify-between wrap-anywhere">
+          <span className="text-xs text-muted-foreground font-semibold block">Total Bills</span>
+          <span className="text-xl font-extrabold text-foreground mt-1 block">
+            ₹{customer.financials?.totalBills || 0}
+          </span>
+        </div>
+        <div className="bg-card border border-border p-3 sm:p-5 rounded-2xl shadow-sm flex flex-col justify-between wrap-anywhere">
+          <span className="text-xs text-muted-foreground font-semibold block">Total Paid</span>
+          <span className="text-xl font-extrabold text-emerald-600 mt-1 block">
+            ₹{customer.financials?.totalPaid || 0}
+          </span>
+        </div>
+        <div className="bg-card border border-border p-3 sm:p-5 rounded-2xl shadow-sm flex flex-col justify-between wrap-anywhere">
+          <span className="text-xs text-muted-foreground font-semibold block">Advance left</span>
+          <span className="text-xl font-extrabold text-leaf mt-1 block">
+            ₹{customer.financials?.advanceBalance || 0}
+          </span>
+        </div>
+        <div className="bg-card border border-border p-3 sm:p-5 rounded-2xl shadow-sm flex flex-col justify-between wrap-anywhere">
+          <span className="text-xs text-muted-foreground font-semibold block">Amount Due (Baki)</span>
+          <span className={`text-xl font-extrabold mt-1 block ${(customer.financials?.outstanding || 0) > 0 ? "text-rose-600" : "text-muted-foreground"}`}>
+            ₹{customer.financials?.outstanding || 0}
+          </span>
+        </div>
       </div>
 
       {/* Tabs list */}
-      <div className="flex border-b border-border gap-2 overflow-x-auto pb-px">
+      <div className="flex flex-wrap border-b border-border gap-1 pb-px">
         {(["info", "meals", "bills", "payments", "holidays"] as const).map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition whitespace-nowrap cursor-pointer ${
+            className={`px-2 sm:px-4 min-h-11 py-2.5 text-sm font-semibold border-b-2 transition whitespace-nowrap cursor-pointer ${
               activeTab === tab
                 ? "border-primary text-primary"
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
-            {tab === "info" && "Profile Details"}
-            {tab === "meals" && "Meal History"}
-            {tab === "bills" && "Invoices"}
+            {tab === "info" && "Customer Details"}
+            {tab === "meals" && "Tiffin History"}
+            {tab === "bills" && "Bill History"}
             {tab === "payments" && "Payment History"}
-            {tab === "holidays" && "Registered Leaves"}
+            {tab === "holidays" && "Holidays"}
           </button>
         ))}
       </div>
@@ -392,7 +489,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
           <div className="bg-card border border-border p-6 rounded-2xl shadow-sm max-w-2xl">
             <h3 className="font-bold text-base mb-4 flex items-center gap-2">
               <User className="h-5 w-5 text-primary" />
-              <span>Edit Account Information</span>
+              <span>Edit Customer Details</span>
             </h3>
             
             <form onSubmit={handleUpdateProfile} className="space-y-4">
@@ -479,15 +576,105 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                 </div>
                 <div>
                   <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
-                    Notes
+                    Food Choice
+                  </label>
+                  <select
+                    value={editDietPreference}
+                    onChange={(e) => setEditDietPreference(e.target.value as any)}
+                    className="w-full px-3 py-2.5 bg-muted border border-transparent rounded-lg focus:outline-none focus:bg-card text-sm font-semibold"
+                  >
+                    <option value="veg">Vegetarian</option>
+                    <option value="both">Veg & Non-Veg</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
+                  Notes
+                </label>
+                <input
+                  type="text"
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  className="w-full px-3 py-2 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
+                    Thali Rate (₹)
                   </label>
                   <input
-                    type="text"
-                    value={editNotes}
-                    onChange={(e) => setEditNotes(e.target.value)}
+                    type="number"
+                    value={editDefaultRate}
+                    onChange={(e) => setEditDefaultRate(e.target.value ? Number(e.target.value) : "")}
+                    placeholder="Leave blank for regular rate"
                     className="w-full px-3 py-2 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
                   />
                 </div>
+                <div>
+                  <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
+                    Monthly Discount (₹)
+                  </label>
+                  <input
+                    type="number"
+                    value={editFixedDiscount}
+                    onChange={(e) => setEditFixedDiscount(Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-muted border border-transparent rounded-lg focus:border-primary/20 focus:bg-card focus:outline-none transition text-sm font-semibold"
+                  />
+                </div>
+              </div>
+
+              {/* Special Customer Pricing Panel */}
+              <div className="border-t border-border pt-4 mt-2 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-xs font-bold text-muted-foreground uppercase block mb-1">
+                      Rate Type
+                    </label>
+                    <select
+                      value={editPricingType}
+                      onChange={(e) => setEditPricingType(e.target.value as any)}
+                      className="w-full px-3 py-2.5 bg-muted border border-transparent rounded-lg focus:outline-none focus:bg-card text-sm font-semibold"
+                    >
+                      <option value="standard">Regular Rates</option>
+                      <option value="special">⭐ Special Rates</option>
+                    </select>
+                  </div>
+                  {editPricingType === "special" && (
+                    <div className="flex items-end">
+                      <span className="text-[10px] font-bold px-2.5 py-1.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200/50 mb-1 flex items-center gap-1 shadow-sm animate-pulse-subtle">
+                        ⭐ Special Rates On
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {editPricingType === "special" && (
+                  <div className="bg-muted/40 border border-border rounded-xl p-4 space-y-3">
+                    <span className="text-xs font-bold text-muted-foreground uppercase block border-b border-border/50 pb-1.5 flex items-center gap-1">
+                      ⭐ Special Rates
+                    </span>
+                    <p className="text-[10px] text-muted-foreground leading-normal mb-2">
+                      All special customers get these rates. Change them in Menu & Rates.
+                    </p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3 max-h-60 overflow-y-auto pr-1">
+                      {menuItems.map((item) => (
+                        <div key={item._id} className="flex items-center justify-between gap-4 text-xs bg-card p-2 rounded-lg border border-border">
+                          <span className="font-semibold text-foreground truncate max-w-44">
+                            {item.name}
+                          </span>
+                          <div className="flex items-center gap-3">
+                            <span className="text-muted-foreground text-[10px]">Normal: <span className="line-through">₹{item.price}</span></span>
+                            <span className="text-amber-600 dark:text-amber-400 font-extrabold text-sm">₹{item.specialPrice || item.price}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <button
@@ -496,7 +683,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                 className="inline-flex items-center gap-1.5 bg-primary hover:bg-primary/95 text-white font-semibold text-sm px-4 py-2 rounded-xl hover-lift shadow transition mt-2 cursor-pointer"
               >
                 <Save className="h-4 w-4" />
-                <span>Save Updates</span>
+                <span>Save Changes</span>
               </button>
             </form>
           </div>
@@ -507,19 +694,19 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
           <div className="bg-card border border-border p-6 rounded-2xl shadow-sm">
             <h3 className="font-bold text-base mb-4 flex items-center gap-2">
               <Utensils className="h-5 w-5 text-violet-500" />
-              <span>Meal Consumption Log (Last 60 records)</span>
+              <span>Last 60 Tiffin Entries</span>
             </h3>
             
             {mealRecords.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-6 text-center">No meal entries logged for this customer yet.</p>
+              <p className="text-xs text-muted-foreground py-6 text-center">No tiffin entries yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b border-border text-muted-foreground text-xs font-bold uppercase">
                       <th className="pb-3">Date</th>
-                      <th className="pb-3">Morning Meal</th>
-                      <th className="pb-3">Night Meal</th>
+                      <th className="pb-3">Lunch</th>
+                      <th className="pb-3">Dinner</th>
                       <th className="pb-3">Extra Items</th>
                       <th className="pb-3">Notes</th>
                     </tr>
@@ -570,34 +757,37 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
           </div>
         )}
 
-        {/* Bills/Invoices Tab */}
+        {/* Bill History Tab */}
         {activeTab === "bills" && (
           <div className="bg-card border border-border p-6 rounded-2xl shadow-sm">
             <div className="flex items-center justify-between gap-4 mb-4">
               <h3 className="font-bold text-base flex items-center gap-2">
                 <Receipt className="h-5 w-5 text-emerald-500" />
-                <span>Generated Monthly Invoices</span>
+                <span>Bill History</span>
               </h3>
               <Link
                 href={`/owner/billing?customerId=${id}`}
                 className="inline-flex items-center gap-1.5 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold px-3 py-1.5 rounded-lg transition"
               >
                 <PlusCircle className="h-3.5 w-3.5" />
-                <span>Generate Bill</span>
+                <span>Make Bill</span>
               </Link>
             </div>
+            <p className="text-xs text-muted-foreground mb-4">
+              New and old bills are shown here. Replaced bills are for your records only.
+            </p>
 
             {bills.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-6 text-center">No bills generated for this customer yet.</p>
+              <p className="text-xs text-muted-foreground py-6 text-center">No bills yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b border-border text-muted-foreground text-xs font-bold uppercase">
                       <th className="pb-3">Bill No.</th>
-                      <th className="pb-3">Billing Period</th>
+                      <th className="pb-3">Bill Dates</th>
                       <th className="pb-3">Final Total</th>
-                      <th className="pb-3">Outstanding</th>
+                      <th className="pb-3">Amount Due</th>
                       <th className="pb-3">Status</th>
                       <th className="pb-3">Action</th>
                     </tr>
@@ -605,9 +795,20 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                   <tbody className="divide-y divide-border font-medium">
                     {bills.map((b) => (
                       <tr key={b._id} className="hover:bg-muted/40 transition">
-                        <td className="py-3.5 font-bold">{b.billNumber}</td>
+                        <td className="py-3.5 font-bold">
+                          {b.billNumber}
+                          {(b.status === "SUPERSEDED" || b.status === "CANCELLED") && (
+                            <span className={`ml-2 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                              b.status === "SUPERSEDED"
+                                ? "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400"
+                                : "bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                            }`}>
+                              {b.status === "SUPERSEDED" ? "Replaced" : "Cancelled"}
+                            </span>
+                          )}
+                        </td>
                         <td className="py-3.5 text-xs text-muted-foreground">
-                          {new Date(b.billingPeriodStart).toLocaleDateString()} - {new Date(b.billingPeriodEnd).toLocaleDateString()}
+                          {formatBillingPeriod(b.billingPeriodStart, b.billingPeriodEnd)}
                         </td>
                         <td className="py-3.5">₹{b.finalTotal}</td>
                         <td className="py-3.5 text-rose-600">₹{b.finalTotal - b.amountPaid}</td>
@@ -629,13 +830,13 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                             <span>View Bill</span>
                           </Link>
                           
-                          {b.paymentStatus !== "paid" ? (
+                          {b.status !== "SUPERSEDED" && b.status !== "CANCELLED" && (b.paymentStatus !== "paid" ? (
                             <button
                               disabled={updatingBillId === b._id}
                               onClick={() => handleUpdateBillStatus(b._id, "paid")}
                               className="text-[10px] bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/20 dark:hover:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 font-bold px-2 py-1 rounded-lg border border-emerald-200/50 transition cursor-pointer"
                             >
-                              {updatingBillId === b._id ? "..." : "Settle"}
+                              {updatingBillId === b._id ? "..." : "Mark Paid"}
                             </button>
                           ) : (
                             <button
@@ -643,9 +844,9 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                               onClick={() => handleUpdateBillStatus(b._id, "pending")}
                               className="text-[10px] bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/20 dark:hover:bg-amber-950/40 text-amber-600 dark:text-amber-400 font-bold px-2 py-1 rounded-lg border border-amber-200/50 transition cursor-pointer"
                             >
-                              {updatingBillId === b._id ? "..." : "Reset"}
+                              {updatingBillId === b._id ? "..." : "Mark Unpaid"}
                             </button>
-                          )}
+                          ))}
                         </td>
                       </tr>
                     ))}
@@ -662,19 +863,19 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
             <div className="flex items-center justify-between gap-4 mb-4">
               <h3 className="font-bold text-base flex items-center gap-2">
                 <DollarSign className="h-5 w-5 text-emerald-600" />
-                <span>Recorded Payment History</span>
+                <span>Payments Received</span>
               </h3>
               <Link
                 href={`/owner/payments?customerId=${id}`}
                 className="inline-flex items-center gap-1.5 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-semibold px-3 py-1.5 rounded-lg transition"
               >
                 <PlusCircle className="h-3.5 w-3.5" />
-                <span>Log Payment</span>
+                <span>Add Payment</span>
               </Link>
             </div>
 
             {payments.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-6 text-center">No payment entries found for this customer.</p>
+              <p className="text-xs text-muted-foreground py-6 text-center">No payments yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
@@ -693,7 +894,25 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                         <td className="py-3.5 text-emerald-600 font-bold">₹{p.amount}</td>
                         <td className="py-3.5 uppercase text-xs">{p.paymentMode.replace("_", " ")}</td>
                         <td className="py-3.5 text-xs text-muted-foreground">
-                          {p.billId ? (
+                          {p.paymentType === "ADVANCE" ? (
+                            <div className="space-y-1">
+                              <span className="text-indigo-600 font-bold block">💰 Advance</span>
+                              {p.allocations && p.allocations.length > 0 ? (
+                                <div className="space-y-0.5 text-[10px] text-muted-foreground font-semibold">
+                                  {p.allocations.map((alloc, idx) => (
+                                    <div key={idx}>
+                                      <span>Applied: {alloc.billId?.billNumber || "Bill"} (₹{alloc.amountApplied})</span>
+                                    </div>
+                                  ))}
+                                  {p.remainingAmount !== undefined && p.remainingAmount > 0 && (
+                                    <span className="text-emerald-600 font-bold block">₹{p.remainingAmount} remaining</span>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-emerald-600 font-semibold italic text-[10px]">Unused (₹{p.remainingAmount} available)</span>
+                              )}
+                            </div>
+                          ) : p.billId ? (
                             <span className="font-semibold text-foreground">Linked: {p.billId.billNumber}</span>
                           ) : (
                             p.transactionReference || "General Credit"
@@ -715,11 +934,11 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
             <div className="lg:col-span-7 bg-card border border-border p-6 rounded-2xl shadow-sm">
               <h3 className="font-bold text-base mb-4 flex items-center gap-2">
                 <CalendarDays className="h-5 w-5 text-amber-500" />
-                <span>Marked Holidays / Leaves</span>
+                <span>Customer Holidays</span>
               </h3>
               
               {holidays.length === 0 ? (
-                <p className="text-xs text-muted-foreground py-6 text-center">No individual leaves registered yet.</p>
+                <p className="text-xs text-muted-foreground py-6 text-center">No holidays added yet.</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
@@ -747,9 +966,9 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
             {/* Book Holiday Form */}
             <div className="lg:col-span-5 bg-card border border-border p-6 rounded-2xl shadow-sm flex flex-col justify-between">
               <div>
-                <h4 className="font-bold text-sm mb-1">Book Customer Leave</h4>
+                <h4 className="font-bold text-sm mb-1">Add Customer Holiday</h4>
                 <p className="text-[11px] text-muted-foreground leading-normal mb-4">
-                  Register a leave period. Basic meals inside this date range will automatically be excluded from invoice calculations.
+                  Choose the days this customer will be away. Regular tiffins will not be charged for these days.
                 </p>
 
                 <form onSubmit={handleAddHoliday} className="space-y-3">
@@ -767,7 +986,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                   </div>
                   <div>
                     <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">
-                      End Date (Inclusive)
+                      Last Date
                     </label>
                     <input
                       type="date"
@@ -797,7 +1016,7 @@ export default function CustomerProfile({ params }: { params: Promise<{ id: stri
                     className="w-full bg-primary hover:bg-primary/95 text-white font-semibold text-xs py-2 rounded-lg hover-lift shadow transition flex items-center justify-center gap-1.5 mt-2 cursor-pointer"
                   >
                     {addingHoliday ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-                    <span>Book Leave</span>
+                    <span>Save Holiday</span>
                   </button>
                 </form>
               </div>
